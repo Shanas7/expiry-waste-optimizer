@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Expiry Waste Optimizer</title>
+<style>
+:root {
+  --bg: #F5F7FB; --surface: #FFFFFF; --surface-2: #F0F3F8; --ink: #101828; --ink-2: #344054; --muted: #667085;
+  --line: #E4E7EC; --brand: #0E5E6F; --brand-2: #138A9E; --gold: #C9A227; --waste: #D92D20; --waste-bg: #FEF3F2;
+  --save: #079455; --save-bg: #ECFDF3; --base: #98A2B3; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0C111D; --surface: #161B26; --surface-2: #1F242F; --ink: #F5F5F6; --ink-2: #CECFD2; --muted: #94969C; --line: #2B303B;
+  --brand: #5FC6D8; --brand-2: #3AA9BE; --waste: #F97066; --waste-bg: #3A1614; --save: #47CD89; --save-bg: #0B2E1E; --base: #61646C; --shadow: none; } }
+:root[data-theme="dark"] {
+  --bg: #0C111D; --surface: #161B26; --surface-2: #1F242F; --ink: #F5F5F6; --ink-2: #CECFD2; --muted: #94969C; --line: #2B303B;
+  --brand: #5FC6D8; --brand-2: #3AA9BE; --waste: #F97066; --waste-bg: #3A1614; --save: #47CD89; --save-bg: #0B2E1E; --base: #61646C; --shadow: none; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
+.top { background: linear-gradient(120deg, #0B3B47, #0E5E6F 55%, #138A9E); color: #fff; padding: 26px 0 64px; }
+.row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.eyebrow { font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; color: #F2DE96; font-weight: 600; }
+h1 { margin: 6px 0; font-size: 28px; letter-spacing: -.2px; }
+.meta { color: #CFE7EC; font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.meta b { color: #fff; }
+.theme-btn { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 13px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+.kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-top: -40px; }
+@media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+.kpi { padding: 14px 16px; position: relative; overflow: hidden; }
+.kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--kc); }
+.kpi .k { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.kpi .v { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 2px; white-space: nowrap; }
+.kpi .s { color: var(--muted); font-size: 12px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+.panel { padding: 16px 18px 18px; }
+.panel h2 { margin: 0; font-size: 15.5px; }
+.sub { color: var(--muted); font-size: 12.5px; margin: 2px 0 14px; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.pol { display: grid; grid-template-columns: 200px 1fr 120px; gap: 12px; align-items: center; padding: 6px 0; }
+.pol + .pol { border-top: 1px dashed var(--line); }
+.pol .name { font-size: 13px; color: var(--ink-2); font-weight: 600; }
+.pol .name small { display: block; color: var(--muted); font-weight: 400; font-size: 11.5px; }
+.pol.on .name { color: var(--brand); }
+.pol .bar { height: 18px; border-radius: 5px; background: var(--surface-2); position: relative; overflow: hidden; }
+.pol .bar span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; }
+.pol .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; }
+.pol .num small { display: block; color: var(--save); font-weight: 600; font-size: 11.5px; }
+.stores { display: grid; gap: 10px; }
+.st .lbl { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); margin-bottom: 4px; }
+.st .lbl b { font-variant-numeric: tabular-nums; }
+.st .pair { display: grid; gap: 3px; }
+.st .t { height: 9px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.st .t span { display: block; height: 100%; border-radius: 4px; }
+.acc { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.acc .box { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; }
+.acc .box .k { color: var(--muted); font-size: 12.5px; }
+.acc .box .v { font-size: 22px; font-weight: 700; margin-top: 2px; }
+.acc .box .v span { color: var(--save); }
+.acc .box .s { color: var(--muted); font-size: 12px; }
+.bench svg { width: 100%; max-width: 760px; height: auto; display: block; }
+.bench text { fill: var(--muted); font-size: 12px; }
+.bench .lbl { fill: var(--ink-2); font-size: 12.5px; }
+.bench .val { fill: var(--ink); font-weight: 600; font-size: 12px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+.search { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 0 10px; }
+.search input { border: 0; background: transparent; outline: none; padding: 9px 0; width: 100%; }
+select, .btn { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; cursor: pointer; }
+.btn { font-weight: 600; font-size: 13px; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+:root[data-theme="dark"] .btn.primary { color: #0C111D; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #0C111D; } }
+.count { color: var(--muted); font-size: 13px; margin-left: auto; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; padding: 9px 12px; white-space: nowrap; cursor: pointer; }
+th.num, td.num { text-align: right; }
+th[data-k]::after { content: " ↕"; opacity: .35; } th.asc::after { content: " ↑"; opacity: 1; } th.desc::after { content: " ↓"; opacity: 1; }
+td { padding: 9px 12px; border-top: 1px solid var(--line); vertical-align: middle; font-variant-numeric: tabular-nums; }
+td.item { font-weight: 600; }
+.route { white-space: nowrap; font-size: 12.5px; }
+.route .arr { color: var(--brand-2); font-weight: 700; margin: 0 4px; }
+.chip { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; }
+.chip.moved { color: var(--save); background: var(--save-bg); }
+.chip.stay { color: var(--waste); background: var(--waste-bg); }
+.prob { display: inline-flex; align-items: center; gap: 8px; }
+.prob .t { width: 60px; height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
+.prob .t span { display: block; height: 100%; background: var(--waste); }
+.pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; color: var(--muted); font-size: 13px; }
+.btn:disabled { opacity: .4; cursor: default; }
+.empty { padding: 26px; text-align: center; color: var(--muted); }
+footer { color: var(--muted); font-size: 12px; padding: 20px 0 32px; }
+@media (max-width: 640px) { h1 { font-size: 22px; } .pol { grid-template-columns: 1fr; gap: 4px; } .pol .num { text-align: left; } .acc { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="top"><div class="wrap"><div class="row">
+  <div><div class="eyebrow">Hospital pharmacy network</div><h1>Expiry Waste Optimizer</h1><div class="meta" id="meta"></div></div>
+  <button class="theme-btn" id="theme" type="button">Toggle theme</button>
+</div></div></div>
+
+<main class="wrap">
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid2">
+    <div class="card panel">
+      <h2>Waste over the next 6 months, by policy</h2>
+      <div class="sub">Each plan is scored against the demand that actually happened, not its own forecast.</div>
+      <div id="policies"></div>
+    </div>
+    <div class="card panel">
+      <h2>Waste by store: before and after the plan</h2>
+      <div class="sub">Seasonal-forecast plan. Stock moves out of slow stores into stores that sell it in time.</div>
+      <div class="legend"><span><i style="background:var(--waste)"></i>No action</span><span><i style="background:var(--save)"></i>With plan</span></div>
+      <div class="stores" id="stores"></div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card panel bench" id="bench-panel">
+      <h2>Held-out scenarios</h2>
+      <div class="sub" id="bench-sub"></div>
+      <svg id="bench" role="img" aria-label="Waste reduction by policy across held-out scenarios"></svg>
+    </div>
+    <div class="card panel">
+      <h2>Forecast accuracy</h2>
+      <div class="sub">30-day WAPE (weighted absolute % error of 30-day demand totals) over the 6-month horizon. Lower is better.</div>
+      <div class="acc" id="acc"></div>
+    </div>
+  </section>
+
+  <section class="card panel" style="margin-top:12px">
+    <h2>Transfer plan</h2>
+    <div class="sub">What to move, from where, to where. Sorted by value saved.</div>
+    <div class="tools">
+      <label class="search"><span aria-hidden="true">⌕</span><input id="pq" type="search" placeholder="Search item or batch…" aria-label="Search plan"></label>
+      <select id="pf" aria-label="From store"></select><select id="pt" aria-label="To store"></select>
+      <button class="btn primary" id="pexport" type="button">Export CSV</button><span class="count" id="pcount"></span>
+    </div>
+    <div class="tablewrap"><table><thead><tr>
+      <th data-k="i">Item</th><th>Batch</th><th>Route</th><th data-k="u" class="num">Units</th><th data-k="d">Expires</th><th data-k="v" class="num">Value saved</th>
+    </tr></thead><tbody id="prows"></tbody></table></div>
+    <div class="pager"><span id="ppage"></span><div><button class="btn" id="pprev" type="button">Previous</button> <button class="btn" id="pnext" type="button">Next</button></div></div>
+  </section>
+
+  <section class="card panel" style="margin-top:12px">
+    <h2>Batches at risk of expiring unsold</h2>
+    <div class="sub">Expected units left on the shelf at expiry, from 300 demand simulations per item and store.</div>
+    <div class="tools">
+      <label class="search"><span aria-hidden="true">⌕</span><input id="rq" type="search" placeholder="Search item, batch or store…" aria-label="Search at-risk batches"></label>
+      <select id="rs" aria-label="Store"></select>
+      <select id="rm" aria-label="Plan status"><option value="">All batches</option><option value="moved">Covered by plan</option><option value="stay">Not covered</option></select>
+      <span class="count" id="rcount"></span>
+    </div>
+    <div class="tablewrap"><table><thead><tr>
+      <th data-k="i">Item</th><th data-k="s">Store</th><th>Batch</th><th data-k="d">Expires</th><th data-k="q" class="num">On hand</th>
+      <th data-k="w" class="num">Exp. unsold</th><th data-k="p">Chance of waste</th><th data-k="v" class="num">Value at risk</th><th data-k="m">Plan</th>
+    </tr></thead><tbody id="rrows"></tbody></table></div>
+    <div class="pager"><span id="rpage"></span><div><button class="btn" id="rprev" type="button">Previous</button> <button class="btn" id="rnext" type="button">Next</button></div></div>
+  </section>
+  <footer>Generated by <b>ewo</b> · synthetic data · full lists in transfer_plan.csv and at_risk_batches.csv</footer>
+</main>
+
+<script>
+const DATA = /*__DATA__*/null;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const inr = (v) => "₹" + Math.round(v).toLocaleString("en-IN");
+const lakh = (v) => v >= 1e7 ? "₹" + (v / 1e7).toFixed(2) + " Cr" : v >= 1e5 ? "₹" + (v / 1e5).toFixed(1) + " L" : inr(v);
+const pct = (v) => (v * 100).toFixed(1) + "%";
+const P = Object.fromEntries(DATA.policies.map((p) => [p.policy, p]));
+
+(() => { const r = document.documentElement; let s = null; try { s = localStorage.getItem("ewo-theme"); } catch (e) {}
+  if (s) r.dataset.theme = s;
+  $("#theme").onclick = () => { const d = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+    r.dataset.theme = d ? "light" : "dark"; try { localStorage.setItem("ewo-theme", r.dataset.theme); } catch (e) {} }; })();
+
+const m = DATA.meta;
+$("#meta").innerHTML = [`Planning day <b>${m.as_of}</b>`, `<b>${m.items}</b> items`, `<b>${m.stores.length}</b> stores`,
+  `<b>${m.batches.toLocaleString("en-IN")}</b> batches`, `stock worth <b>${lakh(m.stock_value)}</b>`, `${m.horizon}-day horizon`]
+  .map((x) => `<span>${x}</span>`).join("");
+
+const base = P.no_action, plan = P.seasonal_plan, acc = DATA.accuracy;
+$("#kpis").innerHTML = [
+  { k: "Waste if nothing changes", v: lakh(base.waste_value), s: `${pct(base.waste_value / m.stock_value)} of stock value`, c: "var(--waste)" },
+  { k: "Waste with the plan", v: lakh(plan.waste_value), s: "scored on actual demand", c: "var(--brand-2)" },
+  { k: "Net savings", v: lakh(plan.net_savings), s: "after handling cost", c: "var(--save)" },
+  { k: "Waste cut", v: pct(plan.waste_reduction), s: `ceiling with perfect foresight ${pct(P.oracle_plan.waste_reduction)}`, c: "var(--save)" },
+  { k: "Transfers", v: plan.moves.toLocaleString("en-IN"), s: `${plan.transfer_units.toLocaleString("en-IN")} units moved`, c: "var(--gold)" },
+  { k: "Forecast error (30-day)", v: pct(acc.seasonal.wape_30d), s: `naive average ${pct(acc.naive.wape_30d)}`, c: "var(--brand)" },
+].map((x) => `<div class="card kpi" style="--kc:${x.c}"><div class="k">${x.k}</div><div class="v">${x.v}</div><div class="s">${x.s}</div></div>`).join("");
+
+const maxW = base.waste_value;
+const NAMES = { no_action: "No action", naive_plan: "Naive forecast plan", seasonal_plan: "Seasonal forecast plan", oracle_plan: "Perfect foresight" };
+$("#policies").innerHTML = DATA.policies.map((p) => `<div class="pol ${p.policy === "seasonal_plan" ? "on" : ""}">
+  <div class="name">${NAMES[p.policy]}<small>${esc(p.label)}</small></div>
+  <div class="bar"><span style="width:${(p.waste_value / maxW * 100).toFixed(1)}%;background:${p.policy === "no_action" ? "var(--waste)" : p.policy === "oracle_plan" ? "var(--base)" : "var(--brand-2)"}"></span></div>
+  <div class="num">${lakh(p.waste_value)}${p.policy === "no_action" ? "<small style='color:var(--muted)'>baseline</small>" : `<small>−${pct(p.waste_reduction)} · saves ${lakh(p.net_savings)}</small>`}</div></div>`).join("");
+
+const bs = DATA.by_store, sMax = Math.max(...bs.before, 1);
+$("#stores").innerHTML = m.stores.map((s, i) => `<div class="st"><div class="lbl"><span>${esc(s)}</span><b>${lakh(bs.before[i])} → ${lakh(bs.after[i])}</b></div>
+  <div class="pair"><div class="t"><span style="width:${bs.before[i] / sMax * 100}%;background:var(--waste)"></span></div>
+  <div class="t"><span style="width:${bs.after[i] / sMax * 100}%;background:var(--save)"></span></div></div></div>`).join("");
+
+$("#acc").innerHTML = [
+  ["All items", acc.naive.wape_30d, acc.seasonal.wape_30d],
+  ["Seasonal items only", acc.naive_seasonal_items.wape_30d, acc.seasonal_seasonal_items.wape_30d],
+].map(([k, a, b]) => `<div class="box"><div class="k">${k}</div><div class="v">${pct(a)} → <span>${pct(b)}</span></div>
+  <div class="s">naive 28-day average → weekday + seasonal model</div></div>`).join("");
+
+if (DATA.bench) {
+  const b = DATA.bench, rows = b.policies.filter((p) => p.policy !== "no_action");
+  $("#bench-sub").textContent = `Mean waste reduction ± 1 SD over ${b.seeds.length} scenarios never used while building the planner (seeds ${b.seeds.join(", ")}).`;
+  const W = 640, top = 24, rowH = 46, left = 170, right = 120, H = top + rows.length * rowH;
+  const hi = Math.min(1, Math.ceil(Math.max(...rows.map((r) => r.reduction + r.reduction_sd)) * 10) / 10 + 0.05);
+  const x = (v) => left + v / hi * (W - left - right);
+  let g = "";
+  for (let t = 0; t <= hi + 1e-9; t += 0.1) g += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 6}" y2="${H}" stroke="var(--line)"/><text x="${x(t)}" y="${top - 10}" text-anchor="middle">${Math.round(t * 100)}%</text>`;
+  rows.forEach((r, i) => {
+    const y = top + i * rowH + rowH / 2, c = r.policy === "seasonal_plan" ? "var(--brand-2)" : r.policy === "oracle_plan" ? "var(--base)" : "var(--gold)";
+    g += `<text class="lbl" x="${left - 12}" y="${y + 4}" text-anchor="end">${NAMES[r.policy]}</text>`;
+    g += `<line x1="${x(r.reduction - r.reduction_sd)}" x2="${x(r.reduction + r.reduction_sd)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="2.5"/>`;
+    g += `<line x1="${x(r.reduction - r.reduction_sd)}" x2="${x(r.reduction - r.reduction_sd)}" y1="${y - 6}" y2="${y + 6}" stroke="${c}" stroke-width="2"/>`;
+    g += `<line x1="${x(r.reduction + r.reduction_sd)}" x2="${x(r.reduction + r.reduction_sd)}" y1="${y - 6}" y2="${y + 6}" stroke="${c}" stroke-width="2"/>`;
+    g += `<circle cx="${x(r.reduction)}" cy="${y}" r="7" fill="${c}"/>`;
+    g += `<text class="val" x="${x(r.reduction + r.reduction_sd) + 10}" y="${y + 4}">${pct(r.reduction)} · ${lakh(r.net)}</text>`;
+  });
+  const svg = $("#bench"); svg.setAttribute("viewBox", `0 0 ${W} ${H + 6}`); svg.innerHTML = g;
+} else { $("#bench-panel").style.display = "none"; }
+
+function table(cfg) {
+  const st = { q: "", sort: cfg.sort, dir: -1, page: 0, f: {} };
+  const PAGE = 15;
+  const ths = cfg.table.querySelectorAll("th[data-k]");
+  ths.forEach((th) => th.onclick = () => { const k = th.dataset.k; st.dir = st.sort === k ? -st.dir : (k === "i" || k === "s" ? 1 : -1); st.sort = k; draw(); });
+  cfg.q.oninput = (e) => { st.q = e.target.value.toLowerCase(); st.page = 0; draw(); };
+  cfg.filters.forEach(([el, key, fn]) => el.onchange = (e) => { st.f[key] = [e.target.value, fn]; st.page = 0; draw(); });
+  cfg.prev.onclick = () => { st.page--; draw(); }; cfg.next.onclick = () => { st.page++; draw(); };
+  function rows() {
+    return cfg.data.filter((r) => (!st.q || cfg.text(r).toLowerCase().includes(st.q)) &&
+      Object.values(st.f).every(([v, fn]) => !v || fn(r, v)))
+      .sort((a, b) => (a[st.sort] > b[st.sort] ? 1 : a[st.sort] < b[st.sort] ? -1 : 0) * st.dir);
+  }
+  function draw() {
+    const list = rows(), pages = Math.max(1, Math.ceil(list.length / PAGE));
+    st.page = Math.min(Math.max(0, st.page), pages - 1);
+    ths.forEach((th) => th.classList.remove("asc", "desc"));
+    const on = cfg.table.querySelector(`th[data-k="${st.sort}"]`); if (on) on.classList.add(st.dir > 0 ? "asc" : "desc");
+    const slice = list.slice(st.page * PAGE, st.page * PAGE + PAGE);
+    cfg.body.innerHTML = slice.length ? slice.map(cfg.row).join("") : `<tr><td colspan="9" class="empty">Nothing matches.</td></tr>`;
+    cfg.count.textContent = `${list.length.toLocaleString("en-IN")} of ${cfg.data.length.toLocaleString("en-IN")}`;
+    cfg.pageEl.textContent = `Page ${st.page + 1} of ${pages}`;
+    cfg.prev.disabled = st.page === 0; cfg.next.disabled = st.page >= pages - 1;
+    return list;
+  }
+  draw(); return { rows: draw };
+}
+const opts = (label) => `<option value="">${label}</option>` + m.stores.map((s) => `<option>${esc(s)}</option>`).join("");
+$("#pf").innerHTML = opts("From any store"); $("#pt").innerHTML = opts("To any store"); $("#rs").innerHTML = opts("All stores");
+
+const planTable = table({
+  data: DATA.plan, sort: "v", table: $("#prows").closest("table"), body: $("#prows"), q: $("#pq"), count: $("#pcount"),
+  pageEl: $("#ppage"), prev: $("#pprev"), next: $("#pnext"), text: (r) => r.i + " " + r.b,
+  filters: [[$("#pf"), "f", (r, v) => r.f === v], [$("#pt"), "t", (r, v) => r.t === v]],
+  row: (r) => `<tr><td class="item">${esc(r.i)}</td><td>${esc(r.b)}</td>
+    <td class="route">${esc(r.f)}<span class="arr">→</span>${esc(r.t)}</td><td class="num">${r.u.toLocaleString("en-IN")}</td>
+    <td>${esc(r.e)}</td><td class="num"><b>${inr(r.v)}</b></td></tr>`,
+});
+table({
+  data: DATA.risk, sort: "v", table: $("#rrows").closest("table"), body: $("#rrows"), q: $("#rq"), count: $("#rcount"),
+  pageEl: $("#rpage"), prev: $("#rprev"), next: $("#rnext"), text: (r) => r.i + " " + r.b + " " + r.s,
+  filters: [[$("#rs"), "s", (r, v) => r.s === v], [$("#rm"), "m", (r, v) => (v === "moved") === (r.m > 0)]],
+  row: (r) => `<tr><td class="item">${esc(r.i)}</td><td>${esc(r.s)}</td><td>${esc(r.b)}</td><td>${esc(r.e)}</td>
+    <td class="num">${r.q.toLocaleString("en-IN")}</td><td class="num">${r.w.toLocaleString("en-IN")}</td>
+    <td><span class="prob"><span class="t"><span style="width:${r.p * 100}%"></span></span>${Math.round(r.p * 100)}%</span></td>
+    <td class="num"><b>${inr(r.v)}</b></td>
+    <td>${r.m ? `<span class="chip moved">${r.m.toLocaleString("en-IN")} moved</span>` : `<span class="chip stay">not covered</span>`}</td></tr>`,
+});
+$("#pexport").onclick = () => {
+  const list = planTable.rows(), cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const csv = ["Item,Batch,From,To,Units,Expires,Unit cost,Value saved", ...list.map((r) => [r.i, r.b, r.f, r.t, r.u, r.e, r.c, r.v.toFixed(2)].map(cell).join(","))].join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
+  a.download = "transfer_plan_filtered.csv"; a.click(); URL.revokeObjectURL(a.href);
+};
+</script>
+</body>
+</html>
