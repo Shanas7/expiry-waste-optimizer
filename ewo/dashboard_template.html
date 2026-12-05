@@ -5,289 +5,522 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Expiry Waste Optimizer</title>
 <style>
-:root {
-  --bg: #F5F7FB; --surface: #FFFFFF; --surface-2: #F0F3F8; --ink: #101828; --ink-2: #344054; --muted: #667085;
-  --line: #E4E7EC; --brand: #0E5E6F; --brand-2: #138A9E; --gold: #C9A227; --waste: #D92D20; --waste-bg: #FEF3F2;
-  --save: #079455; --save-bg: #ECFDF3; --base: #98A2B3; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
-}
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0C111D; --surface: #161B26; --surface-2: #1F242F; --ink: #F5F5F6; --ink-2: #CECFD2; --muted: #94969C; --line: #2B303B;
-  --brand: #5FC6D8; --brand-2: #3AA9BE; --waste: #F97066; --waste-bg: #3A1614; --save: #47CD89; --save-bg: #0B2E1E; --base: #61646C; --shadow: none; } }
-:root[data-theme="dark"] {
-  --bg: #0C111D; --surface: #161B26; --surface-2: #1F242F; --ink: #F5F5F6; --ink-2: #CECFD2; --muted: #94969C; --line: #2B303B;
-  --brand: #5FC6D8; --brand-2: #3AA9BE; --waste: #F97066; --waste-bg: #3A1614; --save: #47CD89; --save-bg: #0B2E1E; --base: #61646C; --shadow: none; }
-* { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; }
-button, input, select { font: inherit; color: inherit; }
-.wrap { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
-.top { background: linear-gradient(120deg, #0B3B47, #0E5E6F 55%, #138A9E); color: #fff; padding: 26px 0 64px; }
-.row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
-.eyebrow { font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; color: #F2DE96; font-weight: 600; }
-h1 { margin: 6px 0; font-size: 28px; letter-spacing: -.2px; }
-.meta { color: #CFE7EC; font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px; }
-.meta b { color: #fff; }
-.theme-btn { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 8px; padding: 7px 12px; cursor: pointer; font-size: 13px; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
-.kpis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px; margin-top: -40px; }
-@media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
-.kpi { padding: 14px 16px; position: relative; overflow: hidden; }
-.kpi::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--kc); }
-.kpi .k { color: var(--muted); font-size: 12.5px; font-weight: 600; }
-.kpi .v { font-size: 26px; font-weight: 700; letter-spacing: -.5px; margin-top: 2px; white-space: nowrap; }
-.kpi .s { color: var(--muted); font-size: 12px; }
-.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-@media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
-.panel { padding: 16px 18px 18px; }
-.panel h2 { margin: 0; font-size: 15.5px; }
-.sub { color: var(--muted); font-size: 12.5px; margin: 2px 0 14px; }
-.legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
-.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
-.pol { display: grid; grid-template-columns: 200px 1fr 120px; gap: 12px; align-items: center; padding: 6px 0; }
-.pol + .pol { border-top: 1px dashed var(--line); }
-.pol .name { font-size: 13px; color: var(--ink-2); font-weight: 600; }
-.pol .name small { display: block; color: var(--muted); font-weight: 400; font-size: 11.5px; }
-.pol.on .name { color: var(--brand); }
-.pol .bar { height: 18px; border-radius: 5px; background: var(--surface-2); position: relative; overflow: hidden; }
-.pol .bar span { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 5px; }
-.pol .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 700; }
-.pol .num small { display: block; color: var(--save); font-weight: 600; font-size: 11.5px; }
-.stores { display: grid; gap: 10px; }
-.st .lbl { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); margin-bottom: 4px; }
-.st .lbl b { font-variant-numeric: tabular-nums; }
-.st .pair { display: grid; gap: 3px; }
-.st .t { height: 9px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
-.st .t span { display: block; height: 100%; border-radius: 4px; }
-.acc { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.acc .box { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; }
-.acc .box .k { color: var(--muted); font-size: 12.5px; }
-.acc .box .v { font-size: 22px; font-weight: 700; margin-top: 2px; }
-.acc .box .v span { color: var(--save); }
-.acc .box .s { color: var(--muted); font-size: 12px; }
-.bench svg { width: 100%; max-width: 760px; height: auto; display: block; }
-.bench text { fill: var(--muted); font-size: 12px; }
-.bench .lbl { fill: var(--ink-2); font-size: 12.5px; }
-.bench .val { fill: var(--ink); font-weight: 600; font-size: 12px; }
-.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
-.search { flex: 1 1 220px; display: flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 9px; padding: 0 10px; }
-.search input { border: 0; background: transparent; outline: none; padding: 9px 0; width: 100%; }
-select, .btn { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; cursor: pointer; }
-.btn { font-weight: 600; font-size: 13px; }
-.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
-:root[data-theme="dark"] .btn.primary { color: #0C111D; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.primary { color: #0C111D; } }
-.count { color: var(--muted); font-size: 13px; margin-left: auto; }
-.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-th { text-align: left; background: var(--surface-2); color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; padding: 9px 12px; white-space: nowrap; cursor: pointer; }
-th.num, td.num { text-align: right; }
-th[data-k]::after { content: " ↕"; opacity: .35; } th.asc::after { content: " ↑"; opacity: 1; } th.desc::after { content: " ↓"; opacity: 1; }
-td { padding: 9px 12px; border-top: 1px solid var(--line); vertical-align: middle; font-variant-numeric: tabular-nums; }
-td.item { font-weight: 600; }
-.route { white-space: nowrap; font-size: 12.5px; }
-.route .arr { color: var(--brand-2); font-weight: 700; margin: 0 4px; }
-.chip { display: inline-block; font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 2px 9px; }
-.chip.moved { color: var(--save); background: var(--save-bg); }
-.chip.stay { color: var(--waste); background: var(--waste-bg); }
-.prob { display: inline-flex; align-items: center; gap: 8px; }
-.prob .t { width: 60px; height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; }
-.prob .t span { display: block; height: 100%; background: var(--waste); }
-.pager { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; color: var(--muted); font-size: 13px; }
-.btn:disabled { opacity: .4; cursor: default; }
-.empty { padding: 26px; text-align: center; color: var(--muted); }
-footer { color: var(--muted); font-size: 12px; padding: 20px 0 32px; }
-@media (max-width: 640px) { h1 { font-size: 22px; } .pol { grid-template-columns: 1fr; gap: 4px; } .pol .num { text-align: left; } .acc { grid-template-columns: 1fr; } }
+/* VOICE work: a pharmacy operations report a hospital manager or an interviewer reads in a minute
+   IDEA the store network's transfer manifest: what will expire, where it should go, what that saves
+   PICTURE six months of cumulative waste, no action against the plan; the gap between them is the saving
+   COLOUR deep pharmacy-green field, white ground, red for waste, green for the plan, greys for context
+   TYPE system sans: heavy, tight display weight over a calm 16px text
+   LAYOUT laptop: green band with nav, title and lede left, three figures right, the chart full width beneath;
+          phone: title, figures, chart, then each section stacked */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0b1411);--ink:light-dark(#0f1f1a,#e6eeea);--muted:light-dark(#55665f,#9db0a8);
+  --line:light-dark(#e2e8e5,#22322c);--panel:light-dark(#f4f7f5,#111d19);--panel-2:light-dark(#e9efec,#18261f);
+  --waste:light-dark(#ec4647,#eb6263);--plan:light-dark(#008a17,#00a888);--quiet:light-dark(#98a59f,#6f8079);
+  --quiet-2:light-dark(#c9d2ce,#46554f);
+  --field:#0a2a20;--field-2:#0f3a2c;--on:#f2f7f4;--on-muted:rgba(242,247,244,.74);--on-line:rgba(242,247,244,.14);
+  --b-waste:#eb6263;--b-plan:#00a888;--b-quiet:rgba(242,247,244,.55);--b-quiet-2:rgba(242,247,244,.32)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(32px,4.3vw,52px);line-height:1.05;font-weight:700}
+h2{font-size:clamp(22px,2.2vw,28px);line-height:1.15;font-weight:700}
+h3{font-size:19px;line-height:1.25;font-weight:650}
+p{margin:0}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:var(--field);color:var(--on);padding-top:0}
+nav{display:flex;align-items:center;gap:20px;min-height:60px;border-bottom:1px solid var(--on-line);margin-bottom:clamp(22px,3vw,36px)}
+.mark{display:flex;align-items:center;gap:10px;font-weight:700;white-space:nowrap}
+.mark svg{width:26px;height:26px}
+.links{display:flex;gap:4px 18px;margin-left:auto;overflow-x:auto;scrollbar-width:none;font-size:14px}
+.links a{flex:none;text-decoration:none;color:var(--on-muted);white-space:nowrap;padding:6px 0}
+.mark{flex:none}
+.short{display:none}
+.links a:hover,.links a:focus-visible{color:var(--on)}
+.top{display:grid;gap:18px 48px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"title title" "lede figs";align-items:start}
+.top h1{grid-area:title}
+.lede{grid-area:lede;font-size:17px;max-width:62ch;color:var(--on-muted)}
+.figs{grid-area:figs;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0}
+.figs div{border-top:1px solid var(--on-line);padding-top:10px}
+.figs dt{font-size:clamp(28px,2.8vw,38px);font-weight:700;line-height:1.05;letter-spacing:-.02em}
+.figs dd{margin:4px 0 0;color:var(--on-muted);font-size:14px}
+.hero-chart{margin:clamp(22px,3vw,34px) 0 0}
+.cap{font-size:15px;color:var(--on-muted)}
+.cap b{color:var(--on)}
+.fig{position:relative;outline:none}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.fig:focus-visible{box-shadow:0 0 0 2px var(--plan);border-radius:6px}
+#hero-fig{height:clamp(280px,40vh,400px);margin-top:10px}
+svg text{font-size:13px;paint-order:stroke;stroke-linejoin:round}
+.hero svg text{fill:var(--on-muted);stroke:var(--field);stroke-width:4px}
+main svg text{fill:var(--muted);stroke:var(--bg);stroke-width:4px}
+.panel svg text,.step svg text{stroke:var(--panel)}
+svg text.strong{font-weight:650}
+.hero svg text.strong{fill:var(--on)}
+main svg text.strong{fill:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin-top:10px}
+.hero .legend{color:var(--on-muted)}
+main .legend{color:var(--muted)}
+.key{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:7px}
+.key.box{height:10px;width:12px;border-radius:3px}
+.tip{position:absolute;top:6px;z-index:2;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;min-width:180px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+.hero .tip{background:var(--field-2);color:var(--on);border-color:var(--on-line)}
+.tip b{display:block;margin-bottom:4px}
+.tip div{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.tip span{display:flex;align-items:center;gap:6px}
+.tip i{display:inline-block;width:10px;height:3px;border-radius:2px}
+.head{display:grid;gap:8px;margin-bottom:22px;max-width:760px}
+.sub{color:var(--muted);font-size:15px}
+.steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.step,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.step{display:grid;grid-template-rows:auto 1fr;gap:14px}
+.step p{color:var(--muted);margin-top:6px;font-size:15px}
+.step p b,.panel p b{color:var(--ink)}
+.sfig{display:flex;flex-direction:column;justify-content:center}
+.sfig .fig{height:240px}
+.note{font-size:14px;color:var(--muted);margin-top:10px}
+.rows{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) max-content;gap:12px 14px;align-items:center;font-size:14px}
+.r{display:contents}
+.r .lab{line-height:1.3}
+.r .lab small{display:block;color:var(--muted);font-size:13px}
+.r .val{text-align:right;white-space:nowrap;font-weight:650}
+.r .val small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.seg{display:flex;gap:2px;height:12px}
+.seg span{display:block;height:100%;border-radius:4px}
+.bar{height:14px;background:var(--panel-2);border-radius:4px;position:relative}
+.bar span{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0}
+.track{position:relative;height:26px}
+.track .rule{position:absolute;left:0;right:0;top:50%;height:1px;background:var(--line)}
+.track .tick{position:absolute;top:3px;bottom:3px;width:1px;background:var(--line)}
+.track .wh{position:absolute;top:50%;height:2px;margin-top:-1px;border-radius:2px}
+.track .cap2{position:absolute;top:5px;bottom:5px;width:2px;border-radius:1px}
+.track .dot{position:absolute;top:50%;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;box-shadow:0 0 0 2px var(--panel)}
+.track .seed{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;opacity:.45}
+.track .link{position:absolute;top:50%;height:4px;margin-top:-2px;background:var(--quiet-2);border-radius:2px}
+.axis{position:relative;height:18px;font-size:13px;color:var(--muted)}
+.axis span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.axis span:first-child{transform:none}
+.axis span:last-child{transform:translateX(-100%)}
+.alt{background:var(--panel)}
+.alt .panel{background:var(--bg)}
+.alt .panel svg text{stroke:var(--bg)}
+.alt .track .dot{box-shadow:0 0 0 2px var(--bg)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.panel h2{font-size:21px}
+.panel .sub{margin:6px 0 18px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.search{flex:1 1 240px;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:0 10px}
+.search input{border:0;background:transparent;outline:none;padding:10px 0;width:100%;font:inherit;color:inherit}
+select,.btn{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;cursor:pointer}
+.btn{font-weight:650}
+.btn.go{background:var(--field);border-color:var(--field);color:var(--on)}
+.btn:focus-visible,select:focus-visible,.search:focus-within{outline:2px solid var(--plan);outline-offset:1px}
+.btn:disabled{opacity:.4;cursor:default}
+.count{margin-left:auto;color:var(--muted);font-size:14px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;background:var(--panel);color:var(--muted);font-weight:600;font-size:13px;padding:10px 12px;white-space:nowrap;cursor:pointer;user-select:none}
+th.n,td.n{text-align:right}
+th[data-k]::after{content:" ↕";opacity:.35}
+th.asc::after{content:" ↑";opacity:1}
+th.desc::after{content:" ↓";opacity:1}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:middle}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+td.item{font-weight:650}
+.route{white-space:nowrap}
+.route i{font-style:normal;color:var(--plan);font-weight:700;margin:0 6px}
+.chip{display:inline-block;font-size:13px;font-weight:650;border-radius:999px;padding:2px 10px;white-space:nowrap}
+.chip.ok{background:color-mix(in srgb,var(--plan) 14%,transparent);color:light-dark(#00650f,#5ee0bd)}
+.chip.no{background:color-mix(in srgb,var(--waste) 13%,transparent);color:light-dark(#b42318,#ff9a92)}
+.prob{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.prob .t{width:64px;height:6px;background:var(--panel-2);border-radius:3px;overflow:hidden}
+.prob .t span{display:block;height:100%;background:var(--waste);border-radius:3px}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:14px}
+.empty{padding:26px;text-align:center;color:var(--muted)}
+footer{background:var(--field);color:var(--on-muted);font-size:14px}
+footer .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}
+footer h2{color:var(--on);font-size:20px;margin-bottom:8px}
+footer a{color:var(--on)}
+.stack-l{display:none}
+@media (max-width:900px){.top{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "lede" "figs"}.two,.steps,footer .wrap{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(auto-fit,minmax(9em,1fr))}}
+@media (max-width:600px){
+  .rows{grid-template-columns:minmax(0,1fr) max-content;row-gap:6px}.r .lab{grid-column:1/-1;margin-top:6px}
+  table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border-top:1px solid var(--line)}
+  .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}
+  .stack td::before{content:attr(data-l);color:var(--muted);text-align:left}.stack td.item{font-size:14px}
+  .count{margin-left:0;width:100%}.mark span{display:none}.long{display:none}.short{display:inline}.figs dt{font-size:26px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<div class="top"><div class="wrap"><div class="row">
-  <div><div class="eyebrow">Hospital pharmacy network</div><h1>Expiry Waste Optimizer</h1><div class="meta" id="meta"></div></div>
-  <button class="theme-btn" id="theme" type="button">Toggle theme</button>
-</div></div></div>
-
-<main class="wrap">
-  <section class="kpis" id="kpis"></section>
-
-  <section class="grid2">
-    <div class="card panel">
-      <h2>Waste over the next 6 months, by policy</h2>
-      <div class="sub">Each plan is scored against the demand that actually happened, not its own forecast.</div>
-      <div id="policies"></div>
+<header class="band hero" id="top">
+  <div class="wrap">
+    <nav aria-label="Sections">
+      <div class="mark"><svg viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" fill="#00a888"/><path d="M10 5h6v5h5v6h-5v5h-6v-5H5v-6h5z" fill="#0a2a20"/></svg><span>Expiry Waste Optimizer</span></div>
+      <div class="links"><a href="#how">How it works</a><a href="#results">Results</a><a href="#plan">Transfer plan</a><a href="#risk">At-risk batches</a><a href="https://github.com/Shanas7">GitHub</a></div>
+    </nav>
+    <div class="top">
+        <h1 id="title">Moving medicines between stores cuts expiry waste</h1>
+        <p class="lede">Hospital pharmacies throw away medicines that expire on one store's shelf while another store in the same hospital runs short. <span class="long">This project forecasts demand for every medicine in every store, finds the batches that will expire unsold, and plans transfers to the stores that will sell them in time. Every plan is then replayed against the demand that actually happened.</span><span class="short">This project plans transfers that save them, and checks every plan against real demand.</span></p>
+      <dl class="figs" id="figs"></dl>
     </div>
-    <div class="card panel">
-      <h2>Waste by store: before and after the plan</h2>
-      <div class="sub">Seasonal-forecast plan. Stock moves out of slow stores into stores that sell it in time.</div>
-      <div class="legend"><span><i style="background:var(--waste)"></i>No action</span><span><i style="background:var(--save)"></i>With plan</span></div>
-      <div class="stores" id="stores"></div>
+    <figure class="hero-chart">
+      <figcaption class="cap" id="hero-cap"></figcaption>
+      <div class="fig" id="hero-fig" tabindex="0" role="img" aria-label="Cumulative expiry waste over six months by policy"><svg></svg><div class="tip" hidden></div></div>
+      <div class="legend" id="hero-legend"></div>
+    </figure>
+  </div>
+</header>
+
+<main>
+  <section class="band" id="how">
+    <div class="wrap">
+      <div class="head"><h2>Forecast, find the risk, move the stock, then check it</h2>
+        <p class="sub">Four steps run in about ten seconds for 300 medicines across 5 stores. Each picture below is drawn from this run.</p></div>
+      <div class="steps">
+        <article class="step">
+          <div><h3>Forecast demand for every medicine in every store</h3><p id="s1"></p></div>
+          <div class="sfig"><div class="fig" id="fc-fig" tabindex="0" role="img" aria-label="Weekly demand and forecasts for one seasonal medicine"><svg></svg><div class="tip" hidden></div></div>
+            <div class="legend" id="fc-legend"></div></div>
+        </article>
+        <article class="step">
+          <div><h3>Find the stock that will expire unsold</h3><p id="s2"></p></div>
+          <div class="sfig"><div class="rows" id="risk-rows"></div>
+            <div class="legend"><span><i class="key box" style="background:var(--quiet-2)"></i>Expected to sell</span><span><i class="key box" style="background:var(--waste)"></i>Expected to expire unsold</span></div></div>
+        </article>
+        <article class="step">
+          <div><h3>Plan transfers to stores that will sell in time</h3><p id="s3"></p></div>
+          <div class="sfig"><div class="fig" id="net-fig" role="img" aria-label="Map of planned transfers between the five stores"><svg></svg></div><p class="note" id="net-note"></p></div>
+        </article>
+        <article class="step">
+          <div><h3>Check every plan against what actually happened</h3><p id="s4"></p></div>
+          <div class="sfig"><div class="rows" id="bench-rows"></div></div>
+        </article>
+      </div>
     </div>
   </section>
 
-  <section class="grid2">
-    <div class="card panel bench" id="bench-panel">
-      <h2>Held-out scenarios</h2>
-      <div class="sub" id="bench-sub"></div>
-      <svg id="bench" role="img" aria-label="Waste reduction by policy across held-out scenarios"></svg>
-    </div>
-    <div class="card panel">
-      <h2>Forecast accuracy</h2>
-      <div class="sub">30-day WAPE (weighted absolute % error of 30-day demand totals) over the 6-month horizon. Lower is better.</div>
-      <div class="acc" id="acc"></div>
+  <section class="band alt" id="results">
+    <div class="wrap two">
+      <div class="panel"><h2 id="pol-h"></h2><p class="sub">Waste over the next 6 months in this scenario, by policy, scored on actual demand.</p><div class="rows" id="pol-rows"></div></div>
+      <div class="panel"><h2 id="st-h"></h2><p class="sub">Waste value by store, before and after the seasonal-forecast plan.</p><div class="rows" id="st-rows"></div>
+        <div class="legend"><span><i class="key box" style="background:var(--waste);border-radius:50%"></i>No action</span><span><i class="key box" style="background:var(--plan);border-radius:50%"></i>With the plan</span></div><p class="note" id="st-note"></p></div>
     </div>
   </section>
 
-  <section class="card panel" style="margin-top:12px">
-    <h2>Transfer plan</h2>
-    <div class="sub">What to move, from where, to where. Sorted by value saved.</div>
-    <div class="tools">
-      <label class="search"><span aria-hidden="true">⌕</span><input id="pq" type="search" placeholder="Search item or batch…" aria-label="Search plan"></label>
-      <select id="pf" aria-label="From store"></select><select id="pt" aria-label="To store"></select>
-      <button class="btn primary" id="pexport" type="button">Export CSV</button><span class="count" id="pcount"></span>
+  <section class="band" id="plan">
+    <div class="wrap">
+      <div class="head"><h2 id="plan-h">Transfer plan</h2><p class="sub">What to move, from where, to where, and what each move saves. Sorted by value.</p></div>
+      <div class="tools">
+        <label class="search"><span aria-hidden="true">⌕</span><input id="pq" type="search" placeholder="Search medicine or batch" aria-label="Search the transfer plan"></label>
+        <select id="pf" aria-label="From store"></select><select id="pt" aria-label="To store"></select>
+        <button class="btn go" id="pexport" type="button">Export CSV</button><span class="count" id="pcount"></span>
+      </div>
+      <div class="scroll"><table class="stack" id="ptable"><thead><tr><th data-k="i">Medicine</th><th>Batch</th><th>Route</th><th data-k="u" class="n">Units</th><th data-k="d">Expires</th><th data-k="v" class="n">Value saved</th></tr></thead><tbody></tbody></table></div>
+      <div class="pager"><span id="ppage"></span><div><button class="btn" id="pprev" type="button">Previous</button> <button class="btn" id="pnext" type="button">Next</button></div></div>
     </div>
-    <div class="tablewrap"><table><thead><tr>
-      <th data-k="i">Item</th><th>Batch</th><th>Route</th><th data-k="u" class="num">Units</th><th data-k="d">Expires</th><th data-k="v" class="num">Value saved</th>
-    </tr></thead><tbody id="prows"></tbody></table></div>
-    <div class="pager"><span id="ppage"></span><div><button class="btn" id="pprev" type="button">Previous</button> <button class="btn" id="pnext" type="button">Next</button></div></div>
   </section>
 
-  <section class="card panel" style="margin-top:12px">
-    <h2>Batches at risk of expiring unsold</h2>
-    <div class="sub">Expected units left on the shelf at expiry, from 300 demand simulations per item and store.</div>
-    <div class="tools">
-      <label class="search"><span aria-hidden="true">⌕</span><input id="rq" type="search" placeholder="Search item, batch or store…" aria-label="Search at-risk batches"></label>
-      <select id="rs" aria-label="Store"></select>
-      <select id="rm" aria-label="Plan status"><option value="">All batches</option><option value="moved">Covered by plan</option><option value="stay">Not covered</option></select>
-      <span class="count" id="rcount"></span>
+  <section class="band" id="risk" style="padding-top:0">
+    <div class="wrap">
+      <div class="head"><h2 id="risk-h">Batches at risk</h2><p class="sub">The 300 batches with the most value at risk. "Covered" shows how many units the plan moves out.</p></div>
+      <div class="tools">
+        <label class="search"><span aria-hidden="true">⌕</span><input id="rq" type="search" placeholder="Search medicine, batch or store" aria-label="Search at-risk batches"></label>
+        <select id="rs" aria-label="Store"></select>
+        <select id="rm" aria-label="Plan status"><option value="">All batches</option><option value="ok">Covered by the plan</option><option value="no">Not covered</option></select>
+        <span class="count" id="rcount"></span>
+      </div>
+      <div class="scroll"><table class="stack" id="rtable"><thead><tr><th data-k="i">Medicine</th><th data-k="s">Store</th><th>Batch</th><th data-k="d">Expires</th><th data-k="q" class="n">On hand</th><th data-k="w" class="n">Expected unsold</th><th data-k="p">Chance of waste</th><th data-k="v" class="n">Value at risk</th><th data-k="m">Plan</th></tr></thead><tbody></tbody></table></div>
+      <div class="pager"><span id="rpage"></span><div><button class="btn" id="rprev" type="button">Previous</button> <button class="btn" id="rnext" type="button">Next</button></div></div>
     </div>
-    <div class="tablewrap"><table><thead><tr>
-      <th data-k="i">Item</th><th data-k="s">Store</th><th>Batch</th><th data-k="d">Expires</th><th data-k="q" class="num">On hand</th>
-      <th data-k="w" class="num">Exp. unsold</th><th data-k="p">Chance of waste</th><th data-k="v" class="num">Value at risk</th><th data-k="m">Plan</th>
-    </tr></thead><tbody id="rrows"></tbody></table></div>
-    <div class="pager"><span id="rpage"></span><div><button class="btn" id="rprev" type="button">Previous</button> <button class="btn" id="rnext" type="button">Next</button></div></div>
   </section>
-  <footer>Generated by <b>ewo</b> · synthetic data · full lists in transfer_plan.csv and at_risk_batches.csv</footer>
 </main>
 
+<footer class="band">
+  <div class="wrap">
+    <div><h2>About this project</h2><p id="about"></p></div>
+    <div><p>Built with Python, NumPy, pandas, SciPy (linear programming), FastAPI and pytest.</p><p style="margin-top:8px">By Shanas S · <a href="https://github.com/Shanas7">GitHub</a> · <a href="https://linkedin.com/in/shanas-s-9a304a275">LinkedIn</a></p></div>
+  </div>
+</footer>
+
 <script>
-const DATA = /*__DATA__*/null;
+{
+const D = /*__DATA__*/null;
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const inr = (v) => "₹" + Math.round(v).toLocaleString("en-IN");
+const num = (v) => Math.round(v).toLocaleString("en-IN");
+const inr = (v) => "₹" + num(v);
 const lakh = (v) => v >= 1e7 ? "₹" + (v / 1e7).toFixed(2) + " Cr" : v >= 1e5 ? "₹" + (v / 1e5).toFixed(1) + " L" : inr(v);
-const pct = (v) => (v * 100).toFixed(1) + "%";
-const P = Object.fromEntries(DATA.policies.map((p) => [p.policy, p]));
+const pct = (v, d = 1) => (v * 100).toFixed(d) + "%";
+const lk = (v) => "₹" + (v / 1e5).toFixed(1) + " L";
+const NAMES = {no_action: "No action", naive_plan: "Naive forecast plan", seasonal_plan: "Seasonal forecast plan", oracle_plan: "Perfect foresight"};
+const SHORT = {no_action: "No action", naive_plan: "Naive plan", seasonal_plan: "Seasonal plan", oracle_plan: "Perfect foresight"};
+const STORE = {"MAIN PHARMACY STORE": "Main store", "OP PHARMACY": "OP pharmacy", "IP PHARMACY": "IP pharmacy", "EMERGENCY PHARMACY": "Emergency", "WARD SATELLITE": "Ward satellite"};
+const store = (s) => STORE[s] || s;
+const TINY = {"MAIN PHARMACY STORE": "Main", "OP PHARMACY": "OP", "IP PHARMACY": "IP", "EMERGENCY PHARMACY": "ER", "WARD SATELLITE": "Ward"};
+const P = Object.fromEntries(D.policies.map((p) => [p.policy, p]));
+const M = D.meta, base = P.no_action, plan = P.seasonal_plan, acc = D.accuracy;
+const bench = D.bench && Object.fromEntries(D.bench.policies.map((p) => [p.policy, p]));
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const asOf = Date.parse(M.as_of_iso + "T00:00:00Z");
+const dayDate = (d) => new Date(asOf + d * 864e5);
+const fmtDate = (dt) => `${String(dt.getUTCDate()).padStart(2, "0")} ${MONTHS[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`;
+function niceTicks(max, count) {
+  const raw = Math.max(max, 1) / count, p = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw), top = Math.ceil(max / step) * step, t = [];
+  for (let v = 0; v <= top + step / 1e6; v += step) t.push(v);
+  return t;
+}
+function spread(items, gap, lo, hi) {      // keep end labels apart; items: {y} -> adds ly
+  items.sort((a, b) => a.y - b.y).forEach((it, i) => { it.ly = i ? Math.max(it.y, items[i - 1].ly + gap) : it.y; });
+  const over = items.length ? items[items.length - 1].ly - hi : 0;
+  if (over > 0) items.forEach((it) => { it.ly -= over; });
+  items.forEach((it) => { it.ly = Math.max(it.ly, lo); });
+  return items;
+}
+function hover(box, cfg) {                 // crosshair + tooltip, mouse and keyboard
+  const svg = box.querySelector("svg"), tip = box.querySelector(".tip");
+  let cur = cfg.n - 1;
+  const show = (i) => {
+    cur = Math.max(0, Math.min(cfg.n - 1, i));
+    svg.querySelector(".hov").innerHTML = cfg.marks(cur);
+    tip.innerHTML = cfg.html(cur); tip.hidden = false;
+    const x = cfg.x(cur), w = tip.offsetWidth;
+    tip.style.left = (x + 14 + w > box.clientWidth ? Math.max(0, x - 14 - w) : x + 14) + "px";
+  };
+  const hide = () => { svg.querySelector(".hov").innerHTML = ""; tip.hidden = true; };
+  box.onpointermove = (e) => show(cfg.at(e.clientX - box.getBoundingClientRect().left));
+  box.onpointerleave = hide; box.onblur = hide; box.onfocus = () => show(cur);
+  box.onkeydown = (e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); show(cur + (e.key === "ArrowRight" ? cfg.step : -cfg.step)); } };
+}
+const watch = (el, fn) => { const ro = new ResizeObserver(() => fn()); ro.observe(el); return ro; };
 
-(() => { const r = document.documentElement; let s = null; try { s = localStorage.getItem("ewo-theme"); } catch (e) {}
-  if (s) r.dataset.theme = s;
-  $("#theme").onclick = () => { const d = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    r.dataset.theme = d ? "light" : "dark"; try { localStorage.setItem("ewo-theme", r.dataset.theme); } catch (e) {} }; })();
+/* ---------- intro: title, figures, caption ---------- */
+const headline = bench ? bench.seasonal_plan : {reduction: plan.waste_reduction, net: plan.net_savings};
+$("#title").textContent = `Moving medicines between stores cuts expiry waste by ${Math.round(headline.reduction * 100)}%`;
+$("#figs").innerHTML = [
+  [pct(headline.reduction, 0), bench ? `less expiry waste, average of ${D.bench.seeds.length} held-out scenarios` : "less expiry waste in this scenario"],
+  [lakh(headline.net), bench ? "net saving per 6 months, held-out average" : "net saving over 6 months"],
+  [pct(acc.seasonal.wape_30d), `30-day forecast error, down from ${pct(acc.naive.wape_30d)}`],
+].map(([v, l]) => `<div><dt>${v}</dt><dd>${l}</dd></div>`).join("");
+$("#hero-cap").innerHTML = `<b>Worked example, planning day ${esc(M.as_of)}.</b> Over the next 6 months, expiry waste falls from <b>${lakh(base.waste_value)}</b> with no action to <b>${lakh(plan.waste_value)}</b> with the plan.`;
+const HC = {no_action: "var(--b-waste)", seasonal_plan: "var(--b-plan)", naive_plan: "var(--b-quiet)", oracle_plan: "var(--b-quiet-2)"};
+$("#hero-legend").innerHTML = ["no_action", "seasonal_plan", "naive_plan", "oracle_plan"].map((p) => `<span><i class="key" style="background:${HC[p]}"></i>${NAMES[p]}</span>`).join("")
+  + `<span><i class="key box" style="background:color-mix(in srgb,var(--b-plan) 30%,transparent)"></i>Waste avoided</span>`;
 
-const m = DATA.meta;
-$("#meta").innerHTML = [`Planning day <b>${m.as_of}</b>`, `<b>${m.items}</b> items`, `<b>${m.stores.length}</b> stores`,
-  `<b>${m.batches.toLocaleString("en-IN")}</b> batches`, `stock worth <b>${lakh(m.stock_value)}</b>`, `${m.horizon}-day horizon`]
-  .map((x) => `<span>${x}</span>`).join("");
-
-const base = P.no_action, plan = P.seasonal_plan, acc = DATA.accuracy;
-$("#kpis").innerHTML = [
-  { k: "Waste if nothing changes", v: lakh(base.waste_value), s: `${pct(base.waste_value / m.stock_value)} of stock value`, c: "var(--waste)" },
-  { k: "Waste with the plan", v: lakh(plan.waste_value), s: "scored on actual demand", c: "var(--brand-2)" },
-  { k: "Net savings", v: lakh(plan.net_savings), s: "after handling cost", c: "var(--save)" },
-  { k: "Waste cut", v: pct(plan.waste_reduction), s: `ceiling with perfect foresight ${pct(P.oracle_plan.waste_reduction)}`, c: "var(--save)" },
-  { k: "Transfers", v: plan.moves.toLocaleString("en-IN"), s: `${plan.transfer_units.toLocaleString("en-IN")} units moved`, c: "var(--gold)" },
-  { k: "Forecast error (30-day)", v: pct(acc.seasonal.wape_30d), s: `naive average ${pct(acc.naive.wape_30d)}`, c: "var(--brand)" },
-].map((x) => `<div class="card kpi" style="--kc:${x.c}"><div class="k">${x.k}</div><div class="v">${x.v}</div><div class="s">${x.s}</div></div>`).join("");
-
-const maxW = base.waste_value;
-const NAMES = { no_action: "No action", naive_plan: "Naive forecast plan", seasonal_plan: "Seasonal forecast plan", oracle_plan: "Perfect foresight" };
-$("#policies").innerHTML = DATA.policies.map((p) => `<div class="pol ${p.policy === "seasonal_plan" ? "on" : ""}">
-  <div class="name">${NAMES[p.policy]}<small>${esc(p.label)}</small></div>
-  <div class="bar"><span style="width:${(p.waste_value / maxW * 100).toFixed(1)}%;background:${p.policy === "no_action" ? "var(--waste)" : p.policy === "oracle_plan" ? "var(--base)" : "var(--brand-2)"}"></span></div>
-  <div class="num">${lakh(p.waste_value)}${p.policy === "no_action" ? "<small style='color:var(--muted)'>baseline</small>" : `<small>−${pct(p.waste_reduction)} · saves ${lakh(p.net_savings)}</small>`}</div></div>`).join("");
-
-const bs = DATA.by_store, sMax = Math.max(...bs.before, 1);
-$("#stores").innerHTML = m.stores.map((s, i) => `<div class="st"><div class="lbl"><span>${esc(s)}</span><b>${lakh(bs.before[i])} → ${lakh(bs.after[i])}</b></div>
-  <div class="pair"><div class="t"><span style="width:${bs.before[i] / sMax * 100}%;background:var(--waste)"></span></div>
-  <div class="t"><span style="width:${bs.after[i] / sMax * 100}%;background:var(--save)"></span></div></div></div>`).join("");
-
-$("#acc").innerHTML = [
-  ["All items", acc.naive.wape_30d, acc.seasonal.wape_30d],
-  ["Seasonal items only", acc.naive_seasonal_items.wape_30d, acc.seasonal_seasonal_items.wape_30d],
-].map(([k, a, b]) => `<div class="box"><div class="k">${k}</div><div class="v">${pct(a)} → <span>${pct(b)}</span></div>
-  <div class="s">naive 28-day average → weekday + seasonal model</div></div>`).join("");
-
-if (DATA.bench) {
-  const b = DATA.bench, rows = b.policies.filter((p) => p.policy !== "no_action");
-  $("#bench-sub").textContent = `Mean waste reduction ± 1 SD over ${b.seeds.length} scenarios never used while building the planner (seeds ${b.seeds.join(", ")}).`;
-  const W = 640, top = 24, rowH = 46, left = 170, right = 120, H = top + rows.length * rowH;
-  const hi = Math.min(1, Math.ceil(Math.max(...rows.map((r) => r.reduction + r.reduction_sd)) * 10) / 10 + 0.05);
-  const x = (v) => left + v / hi * (W - left - right);
+function drawHero() {
+  const box = $("#hero-fig"), svg = box.querySelector("svg"), W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return;
+  const narrow = W < 600, C = D.curves, n = C.no_action.length;
+  const m = {l: narrow ? 46 : 58, r: narrow ? 70 : 172, t: 12, b: 30};
+  const ticks = niceTicks(C.no_action[n - 1], 4), top = ticks[ticks.length - 1];
+  const x = (d) => m.l + d / n * (W - m.l - m.r), y = (v) => m.t + (1 - v / top) * (H - m.t - m.b);
+  const pts = (arr) => { const p = [[x(0), y(0)]]; let prev = 0;
+    arr.forEach((v, d) => { if (v !== prev) { p.push([x(d), y(prev)], [x(d), y(v)]); prev = v; } }); p.push([x(n), y(prev)]); return p; };
+  const line = (p) => "M" + p.map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join("L");
+  const pa = pts(C.no_action), ps = pts(C.seasonal_plan);
   let g = "";
-  for (let t = 0; t <= hi + 1e-9; t += 0.1) g += `<line x1="${x(t)}" x2="${x(t)}" y1="${top - 6}" y2="${H}" stroke="var(--line)"/><text x="${x(t)}" y="${top - 10}" text-anchor="middle">${Math.round(t * 100)}%</text>`;
-  rows.forEach((r, i) => {
-    const y = top + i * rowH + rowH / 2, c = r.policy === "seasonal_plan" ? "var(--brand-2)" : r.policy === "oracle_plan" ? "var(--base)" : "var(--gold)";
-    g += `<text class="lbl" x="${left - 12}" y="${y + 4}" text-anchor="end">${NAMES[r.policy]}</text>`;
-    g += `<line x1="${x(r.reduction - r.reduction_sd)}" x2="${x(r.reduction + r.reduction_sd)}" y1="${y}" y2="${y}" stroke="${c}" stroke-width="2.5"/>`;
-    g += `<line x1="${x(r.reduction - r.reduction_sd)}" x2="${x(r.reduction - r.reduction_sd)}" y1="${y - 6}" y2="${y + 6}" stroke="${c}" stroke-width="2"/>`;
-    g += `<line x1="${x(r.reduction + r.reduction_sd)}" x2="${x(r.reduction + r.reduction_sd)}" y1="${y - 6}" y2="${y + 6}" stroke="${c}" stroke-width="2"/>`;
-    g += `<circle cx="${x(r.reduction)}" cy="${y}" r="7" fill="${c}"/>`;
-    g += `<text class="val" x="${x(r.reduction + r.reduction_sd) + 10}" y="${y + 4}">${pct(r.reduction)} · ${lakh(r.net)}</text>`;
+  ticks.forEach((t) => { g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--on-line)"/>`
+    + `<text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${t ? lakh(t).replace(".0 L", " L") : "₹0"}</text>`; });
+  let lastLabel = -99;
+  for (let d = 0; d <= n; d++) { const dt = dayDate(d); if (dt.getUTCDate() !== 1) continue;
+    const xx = x(d); if (xx - lastLabel < (narrow ? 44 : 60)) continue; lastLabel = xx;
+    g += `<text x="${xx}" y="${H - 8}" text-anchor="middle">${MONTHS[dt.getUTCMonth()]}${dt.getUTCMonth() === 0 ? " " + dt.getUTCFullYear() : ""}</text>`; }
+  g += `<path d="${line(pa)}L${ps.slice().reverse().map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join("L")}Z" fill="var(--b-plan)" fill-opacity=".26"/>`;
+  [["oracle_plan", 1.5], ["naive_plan", 1.5], ["no_action", 2.5], ["seasonal_plan", 3]].forEach(([p, w]) => {
+    g += `<path d="${line(pts(C[p]))}" fill="none" stroke="${HC[p]}" stroke-width="${w}" stroke-linejoin="round"/>`; });
+  const labels = spread(["no_action", "naive_plan", "seasonal_plan", "oracle_plan"].map((p) => ({p, y: y(C[p][n - 1])})), 18, m.t + 6, H - m.b);
+  labels.forEach((l) => {
+    g += `<circle cx="${x(n)}" cy="${l.y}" r="4.5" fill="${HC[l.p]}" stroke="var(--field)" stroke-width="2"/>`;
+    if (Math.abs(l.ly - l.y) > 2) g += `<path d="M${x(n) + 6},${l.y}L${x(n) + 14},${l.ly}" stroke="var(--on-line)" fill="none"/>`;
+    g += `<text x="${x(n) + 16}" y="${l.ly + 4}" class="strong">${lakh(C[l.p][n - 1])}${narrow ? "" : ` <tspan class="soft" font-weight="400" fill="var(--on-muted)">${SHORT[l.p]}</tspan>`}</text>`;
   });
-  const svg = $("#bench"); svg.setAttribute("viewBox", `0 0 ${W} ${H + 6}`); svg.innerHTML = g;
-} else { $("#bench-panel").style.display = "none"; }
+  const dl = Math.round(n * 0.6), yA = y(C.no_action[dl]), yB = y(C.seasonal_plan[dl]);
+  if (yB - yA > 40) g += `<text x="${x(dl)}" y="${(yA + yB) / 2 + 5}" text-anchor="middle" class="strong" style="font-size:15px">${lakh(base.waste_value - plan.waste_value)} avoided</text>`;
+  svg.innerHTML = g + `<g class="hov"></g>`;
+  hover(box, {n, step: 7, x: (i) => x(i + 1), at: (px) => Math.round((px - m.l) / (W - m.l - m.r) * n) - 1,
+    marks: (i) => `<line x1="${x(i + 1)}" x2="${x(i + 1)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--on-muted)"/>`
+      + ["no_action", "naive_plan", "seasonal_plan", "oracle_plan"].map((p) => `<circle cx="${x(i + 1)}" cy="${y(C[p][i])}" r="4.5" fill="${HC[p]}" stroke="var(--field)" stroke-width="2"/>`).join(""),
+    html: (i) => `<b>By ${fmtDate(dayDate(i + 1))}</b>` + ["no_action", "naive_plan", "seasonal_plan", "oracle_plan"].map((p) =>
+      `<div><span><i style="background:${HC[p]}"></i>${SHORT[p]}</span>${lakh(C[p][i])}</div>`).join("")});
+}
 
+/* ---------- step 1: forecast example ---------- */
+const FE = D.forecast_example;
+$("#s1").innerHTML = `Each store's last 28 days, shaped by the medicine's weekday pattern and last year's seasonal curve. Error on 30-day totals falls from ${pct(acc.naive.wape_30d)} to <b>${pct(acc.seasonal.wape_30d)}</b> overall, and from ${pct(acc.naive_seasonal_items.wape_30d)} to <b>${pct(acc.seasonal_seasonal_items.wape_30d)}</b> for seasonal medicines.`;
+const FC = {actual: "var(--ink)", seasonal: "var(--plan)", naive: "var(--quiet)"};
+$("#fc-legend").innerHTML = `<span><i class="key" style="background:var(--ink)"></i>Actual demand</span><span><i class="key" style="background:var(--plan)"></i>Seasonal forecast (${pct(FE.wape_seasonal, 0)} error)</span><span><i class="key" style="background:var(--quiet)"></i>Naive forecast (${pct(FE.wape_naive, 0)} error)</span>`;
+function drawFc() {
+  const box = $("#fc-fig"), svg = box.querySelector("svg"), W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return;
+  const hn = FE.weeks_history, fn = FE.actual.length, all = FE.history.concat(FE.actual);
+  const m = {l: 44, r: 12, t: 26, b: 28};
+  const ticks = niceTicks(Math.max(...all, ...FE.seasonal, ...FE.naive), 4), top = ticks[ticks.length - 1];
+  const x = (w) => m.l + (w + hn + 0.5) / (hn + fn) * (W - m.l - m.r), y = (v) => m.t + (1 - v / top) * (H - m.t - m.b);
+  const poly = (arr, off) => arr.map((v, i) => `${x(i + off).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  let g = "";
+  ticks.forEach((t) => { g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${num(t)}</text>`; });
+  let last = -99;
+  for (let w = -hn; w < fn; w++) { const dt = dayDate(w * 7), prev = dayDate(w * 7 - 7);
+    if (dt.getUTCMonth() === prev.getUTCMonth() || x(w) - last < 58) continue; last = x(w);
+    g += `<text x="${x(w)}" y="${H - 8}" text-anchor="middle">${MONTHS[dt.getUTCMonth()]}</text>`; }
+  const x0 = x(-0.5);
+  g += `<rect x="${x0}" y="${m.t}" width="${W - m.r - x0}" height="${H - m.t - m.b}" fill="var(--panel-2)" opacity=".55"/>`;
+  g += `<line x1="${x0}" x2="${x0}" y1="${m.t - 8}" y2="${H - m.b}" stroke="var(--quiet)"/><text x="${x0 + 6}" y="${m.t - 10}">Planning day →</text>`;
+  g += `<polyline points="${poly(FE.naive, 0)}" fill="none" stroke="${FC.naive}" stroke-width="2"/>`;
+  g += `<polyline points="${poly(all, -hn)}" fill="none" stroke="${FC.actual}" stroke-width="2" stroke-linejoin="round"/>`;
+  g += `<polyline points="${poly(FE.seasonal, 0)}" fill="none" stroke="${FC.seasonal}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  svg.innerHTML = g + `<g class="hov"></g>`;
+  hover(box, {n: hn + fn, step: 1, x: (i) => x(i - hn), at: (px) => Math.round((px - m.l) / (W - m.l - m.r) * (hn + fn) - 0.5),
+    marks: (i) => { const w = i - hn; let s = `<line x1="${x(w)}" x2="${x(w)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--quiet)"/>`
+      + `<circle cx="${x(w)}" cy="${y(all[i])}" r="4.5" fill="${FC.actual}" stroke="var(--panel)" stroke-width="2"/>`;
+      if (w >= 0) s += ["seasonal", "naive"].map((k) => `<circle cx="${x(w)}" cy="${y(FE[k][w])}" r="4.5" fill="${FC[k]}" stroke="var(--panel)" stroke-width="2"/>`).join("");
+      return s; },
+    html: (i) => { const w = i - hn; let s = `<b>Week of ${fmtDate(dayDate(w * 7))}</b><div><span><i style="background:${FC.actual}"></i>Actual</span>${num(all[i])}</div>`;
+      if (w >= 0) s += `<div><span><i style="background:${FC.seasonal}"></i>Seasonal</span>${num(FE.seasonal[w])}</div><div><span><i style="background:${FC.naive}"></i>Naive</span>${num(FE.naive[w])}</div>`;
+      return s; }});
+  box.setAttribute("aria-label", `${FE.item}: weekly demand across all stores, with naive and seasonal forecasts from the planning day`);
+}
+$("#fc-fig").insertAdjacentHTML("afterend", `<p class="note">${esc(FE.item)}, all stores, units per week.</p>`);
+
+/* ---------- step 2: what will expire ---------- */
+$("#s2").innerHTML = `300 simulated futures for each medicine in each store, sold first-expiry-first-out. <b>${num(D.risk_total.batches)} batches</b> are expected to leave <b>${lakh(D.risk_total.value)}</b> of medicine on the shelf. The six biggest:`;
+$("#risk-rows").innerHTML = D.risk.slice(0, 6).map((r) => { const sold = Math.max(r.q - r.w, 0) / r.q * 100, un = Math.min(r.w, r.q) / r.q * 100;
+  return `<div class="r"><div class="lab">${esc(r.i)}<small>${esc(store(r.s))} · ${num(r.w)} of ${num(r.q)} unsold</small></div>
+    <div class="seg" title="${num(r.q - r.w)} expected to sell, ${num(r.w)} expected to expire">${sold > 0.5 ? `<span style="width:${sold}%;background:var(--quiet-2)"></span>` : ""}<span style="width:${un}%;background:var(--waste)"></span></div>
+    <div class="val">${lakh(r.v)}</div></div>`; }).join("");
+
+/* ---------- step 3: transfer network ---------- */
+const flowsUnits = D.flows.reduce((a, f) => a + f.u, 0);
+$("#s3").innerHTML = `A linear program for each medicine moves only what a store is forecast to sell before the batch expires, and never into a store that is itself overstocked. <b>${num(plan.moves)} transfers</b> move <b>${num(flowsUnits)} units</b>.`;
+function drawNet() {
+  const box = $("#net-fig"), svg = box.querySelector("svg"), W = box.clientWidth, H = box.clientHeight;
+  if (!W || !H) return;
+  const S = M.stores, stock = D.by_store.stock, maxS = Math.max(...stock, 1), F = D.flows, maxV = Math.max(...F.map((f) => f.v), 1);
+  const cx = W / 2, cy = H / 2 + 4, rx = Math.max(60, W / 2 - (W < 460 ? 34 : 118)), ry = Math.max(50, H / 2 - (W < 460 ? 32 : 40));
+  const ang = [180, 108, 36, -36, -108].map((a) => a * Math.PI / 180);
+  const tiny = W < 460;
+  const N = S.map((s, i) => ({x: cx + rx * Math.cos(ang[i]), y: cy - ry * Math.sin(ang[i]), r: (tiny ? 17 : 10) + (tiny ? 9 : 16) * Math.sqrt(stock[i] / maxS), c: Math.cos(ang[i]), s: Math.sin(ang[i])}));
+  let g = "", dots = "";
+  F.slice().sort((a, b) => a.v - b.v).forEach((f, k) => {
+    const A = N[f.f], B = N[f.t], dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1;
+    const qx = (A.x + B.x) / 2 + dy / len * len * 0.2, qy = (A.y + B.y) / 2 - dx / len * len * 0.2;
+    const edge = (P, r, tx, ty) => { const ux = tx - P.x, uy = ty - P.y, l = Math.hypot(ux, uy) || 1; return [P.x + ux / l * r, P.y + uy / l * r]; };
+    const w = 1.5 + 8 * Math.sqrt(f.v / maxV), [sx, sy] = edge(A, A.r + 4, qx, qy), [ex, ey] = edge(B, B.r + 6 + w, qx, qy);
+    const d = `M${sx.toFixed(1)},${sy.toFixed(1)}Q${qx.toFixed(1)},${qy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
+    const tx = ex - qx, ty = ey - qy, tl = Math.hypot(tx, ty) || 1, ux = tx / tl, uy = ty / tl, ah = 5 + w;
+    g += `<path d="${d}" fill="none" stroke="var(--plan)" stroke-opacity="${0.35 + 0.5 * Math.sqrt(f.v / maxV)}" stroke-width="${w.toFixed(1)}" stroke-linecap="round"><title>${esc(store(S[f.f]))} → ${esc(store(S[f.t]))}: ${num(f.u)} units, ${lakh(f.v)}, ${f.n} transfers</title></path>`;
+    g += `<path d="M${(ex + ux * ah).toFixed(1)},${(ey + uy * ah).toFixed(1)}L${(ex - uy * ah * 0.6).toFixed(1)},${(ey + ux * ah * 0.6).toFixed(1)}L${(ex + uy * ah * 0.6).toFixed(1)},${(ey - ux * ah * 0.6).toFixed(1)}Z" fill="var(--plan)" fill-opacity="${0.45 + 0.5 * Math.sqrt(f.v / maxV)}"/>`;
+    if (!reduce) { const dur = (len / 70 + 1.2).toFixed(1), cnt = 1 + Math.round(2 * f.v / maxV);
+      for (let j = 0; j < cnt; j++) dots += `<circle r="3" fill="var(--plan)"><animateMotion dur="${dur}s" begin="-${(j * dur / cnt).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`; }
+  });
+  N.forEach((p, i) => {
+    g += `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"><title>${esc(store(S[i]))}: ${lakh(stock[i])} of stock</title></circle>`;
+    if (tiny) { g += `<text x="${p.x}" y="${p.y + 4.5}" text-anchor="middle" class="strong" style="stroke:none">${TINY[S[i]] || esc(store(S[i]))}</text>`; return; }
+    const anchor = p.c < -0.3 ? "end" : p.c > 0.3 ? "start" : "middle";
+    const lx = anchor === "end" ? p.x - p.r - 8 : anchor === "start" ? p.x + p.r + 8 : p.x;
+    const ly = anchor === "middle" ? (p.s >= 0 ? p.y - p.r - 26 : p.y + p.r + 18) : p.y - 4;
+    g += `<text x="${lx}" y="${ly}" text-anchor="${anchor}" class="strong">${esc(store(S[i]))}</text><text x="${lx}" y="${ly + 17}" text-anchor="${anchor}">${lakh(stock[i])} stock</text>`;
+  });
+  svg.innerHTML = g + dots;
+}
+if (D.flows.length) { const top = D.flows.slice().sort((a, b) => b.v - a.v)[0];
+  $("#net-note").textContent = `Circle size is stock held; line width is value moved; dots show the direction. The busiest route is ${store(M.stores[top.f])} → ${store(M.stores[top.t])}: ${num(top.u)} units worth ${lakh(top.v)}.`; }
+
+/* ---------- step 4: held-out check ---------- */
+if (bench) {
+  $("#s4").innerHTML = `Plans are replayed day by day on the real demand of ${D.bench.seeds.length} scenarios never used to build them. Mean waste cut ± 1 SD; small dots are single scenarios. The scale is zoomed to the range of results.`;
+  const rows = ["naive_plan", "seasonal_plan", "oracle_plan"].filter((p) => bench[p]);
+  const col = {naive_plan: "var(--quiet)", seasonal_plan: "var(--plan)", oracle_plan: "var(--quiet-2)"};
+  const allv = rows.flatMap((p) => [bench[p].reduction - bench[p].reduction_sd, bench[p].reduction + bench[p].reduction_sd, ...bench[p].seeds]);
+  const lo = Math.max(0, Math.floor(Math.min(...allv) * 10) / 10), hi = Math.min(1, Math.ceil(Math.max(...allv) * 10) / 10);
+  const X = (v) => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+  const gridT = []; for (let t = lo; t <= hi + 1e-9; t += 0.1) gridT.push(t);
+  $("#bench-rows").innerHTML = rows.map((p) => { const b = bench[p], lo = X(b.reduction - b.reduction_sd), hi = X(b.reduction + b.reduction_sd);
+    return `<div class="r"><div class="lab">${SHORT[p]}<small>saves ${lakh(b.net)} on average</small></div>
+      <div class="track">${gridT.map((t) => `<span class="tick" style="left:${X(t)}%"></span>`).join("")}
+        <span class="wh" style="left:${lo}%;width:${hi - lo}%;background:${col[p]}"></span><span class="cap2" style="left:${lo}%;background:${col[p]}"></span><span class="cap2" style="left:${hi}%;background:${col[p]}"></span>
+        ${b.seeds.map((s) => `<span class="seed" style="left:${X(s)}%;background:${col[p]}"></span>`).join("")}
+        <span class="dot" style="left:${X(b.reduction)}%;background:${col[p]}" title="${pct(b.reduction)} ± ${(b.reduction_sd * 100).toFixed(1)}"></span></div>
+      <div class="val">${pct(b.reduction)}<small>± ${(b.reduction_sd * 100).toFixed(1)}</small></div></div>`; }).join("")
+    + `<div class="r"><span class="lab"></span><div class="axis">${gridT.map((t) => `<span style="left:${X(t)}%">${Math.round(t * 100)}%</span>`).join("")}</div><span></span></div>`;
+} else {
+  $("#s4").textContent = "Run `python -m ewo bench` before `demo` to add the held-out comparison here.";
+}
+
+/* ---------- results ---------- */
+$("#pol-h").textContent = `The plan saves ${lakh(plan.net_savings)} here; perfect foresight would save ${lakh(P.oracle_plan.net_savings)}`;
+const PC = {no_action: "var(--waste)", naive_plan: "var(--quiet)", seasonal_plan: "var(--plan)", oracle_plan: "var(--quiet-2)"};
+$("#pol-rows").innerHTML = D.policies.map((p) => `<div class="r"><div class="lab">${NAMES[p.policy]}<small>${p.moves ? num(p.moves) + " transfers" : "sell where it is"}</small></div>
+  <div class="bar"><span style="width:${(p.waste_value / base.waste_value * 100).toFixed(1)}%;background:${PC[p.policy]}"></span></div>
+  <div class="val">${lakh(p.waste_value)}<small>${p.policy === "no_action" ? "baseline" : "−" + pct(p.waste_reduction)}</small></div></div>`).join("");
+const BS = D.by_store, order = M.stores.map((s, i) => i).sort((a, b) => BS.before[b] - BS.before[a]), maxB = Math.max(...BS.before, 1);
+const drop = order.slice().sort((a, b) => (BS.before[b] - BS.after[b]) - (BS.before[a] - BS.after[a]))[0];
+$("#st-h").textContent = `Waste falls most at the ${store(M.stores[drop]).toLowerCase()}: ${lk(BS.before[drop])} to ${lk(BS.after[drop])}`;
+$("#st-rows").innerHTML = order.map((i) => { const a = BS.before[i] / maxB * 100, b = BS.after[i] / maxB * 100;
+  return `<div class="r"><div class="lab">${esc(store(M.stores[i]))}</div>
+    <div class="track"><span class="rule"></span><span class="link" style="left:${Math.min(a, b)}%;width:${Math.abs(a - b)}%"></span>
+      <span class="dot" style="left:${a}%;background:var(--waste)" title="No action ${lakh(BS.before[i])}"></span><span class="dot" style="left:${b}%;background:var(--plan)" title="With the plan ${lakh(BS.after[i])}"></span></div>
+    <div class="val">${lk(BS.before[i])} → ${lk(BS.after[i])}</div></div>`; }).join("");
+const flat = order.filter((i) => BS.before[i] > 1e5).map((i) => [i, (BS.before[i] - BS.after[i]) / BS.before[i]]).sort((a, b) => a[1] - b[1])[0];
+if (flat && flat[1] < 0.2) { const stuck = D.risk.find((r) => r.s === M.stores[flat[0]] && r.m === 0);
+  if (stuck) $("#st-note").textContent = `${store(M.stores[flat[0]])} barely changes: its biggest risk, ${stuck.i} (${lakh(stuck.v)} expected unsold, expiring ${stuck.e}), has no store that can sell it in time, so the plan leaves it.`; }
+
+/* ---------- tables ---------- */
 function table(cfg) {
-  const st = { q: "", sort: cfg.sort, dir: -1, page: 0, f: {} };
-  const PAGE = 15;
+  const st = {q: "", sort: cfg.sort, dir: -1, page: 0, f: {}}, PAGE = 12, body = cfg.table.querySelector("tbody");
   const ths = cfg.table.querySelectorAll("th[data-k]");
-  ths.forEach((th) => th.onclick = () => { const k = th.dataset.k; st.dir = st.sort === k ? -st.dir : (k === "i" || k === "s" ? 1 : -1); st.sort = k; draw(); });
+  ths.forEach((th) => th.onclick = () => { const k = th.dataset.k; st.dir = st.sort === k ? -st.dir : (["i", "s", "d"].includes(k) ? 1 : -1); st.sort = k; draw(); });
   cfg.q.oninput = (e) => { st.q = e.target.value.toLowerCase(); st.page = 0; draw(); };
   cfg.filters.forEach(([el, key, fn]) => el.onchange = (e) => { st.f[key] = [e.target.value, fn]; st.page = 0; draw(); });
   cfg.prev.onclick = () => { st.page--; draw(); }; cfg.next.onclick = () => { st.page++; draw(); };
-  function rows() {
-    return cfg.data.filter((r) => (!st.q || cfg.text(r).toLowerCase().includes(st.q)) &&
-      Object.values(st.f).every(([v, fn]) => !v || fn(r, v)))
-      .sort((a, b) => (a[st.sort] > b[st.sort] ? 1 : a[st.sort] < b[st.sort] ? -1 : 0) * st.dir);
-  }
+  const rows = () => cfg.data.filter((r) => (!st.q || cfg.text(r).toLowerCase().includes(st.q)) && Object.values(st.f).every(([v, fn]) => !v || fn(r, v)))
+    .sort((a, b) => (a[st.sort] > b[st.sort] ? 1 : a[st.sort] < b[st.sort] ? -1 : 0) * st.dir);
   function draw() {
     const list = rows(), pages = Math.max(1, Math.ceil(list.length / PAGE));
     st.page = Math.min(Math.max(0, st.page), pages - 1);
-    ths.forEach((th) => th.classList.remove("asc", "desc"));
-    const on = cfg.table.querySelector(`th[data-k="${st.sort}"]`); if (on) on.classList.add(st.dir > 0 ? "asc" : "desc");
+    ths.forEach((th) => th.classList.toggle("asc", th.dataset.k === st.sort && st.dir > 0));
+    ths.forEach((th) => th.classList.toggle("desc", th.dataset.k === st.sort && st.dir < 0));
     const slice = list.slice(st.page * PAGE, st.page * PAGE + PAGE);
-    cfg.body.innerHTML = slice.length ? slice.map(cfg.row).join("") : `<tr><td colspan="9" class="empty">Nothing matches.</td></tr>`;
-    cfg.count.textContent = `${list.length.toLocaleString("en-IN")} of ${cfg.data.length.toLocaleString("en-IN")}`;
+    body.innerHTML = slice.length ? slice.map(cfg.row).join("") : `<tr><td colspan="9" class="empty">Nothing matches these filters.</td></tr>`;
+    cfg.count.textContent = `${num(list.length)} of ${num(cfg.data.length)}`;
     cfg.pageEl.textContent = `Page ${st.page + 1} of ${pages}`;
     cfg.prev.disabled = st.page === 0; cfg.next.disabled = st.page >= pages - 1;
     return list;
   }
-  draw(); return { rows: draw };
+  draw(); return draw;
 }
-const opts = (label) => `<option value="">${label}</option>` + m.stores.map((s) => `<option>${esc(s)}</option>`).join("");
+const opts = (label) => `<option value="">${label}</option>` + M.stores.map((s) => `<option value="${esc(s)}">${esc(store(s))}</option>`).join("");
 $("#pf").innerHTML = opts("From any store"); $("#pt").innerHTML = opts("To any store"); $("#rs").innerHTML = opts("All stores");
-
-const planTable = table({
-  data: DATA.plan, sort: "v", table: $("#prows").closest("table"), body: $("#prows"), q: $("#pq"), count: $("#pcount"),
-  pageEl: $("#ppage"), prev: $("#pprev"), next: $("#pnext"), text: (r) => r.i + " " + r.b,
-  filters: [[$("#pf"), "f", (r, v) => r.f === v], [$("#pt"), "t", (r, v) => r.t === v]],
-  row: (r) => `<tr><td class="item">${esc(r.i)}</td><td>${esc(r.b)}</td>
-    <td class="route">${esc(r.f)}<span class="arr">→</span>${esc(r.t)}</td><td class="num">${r.u.toLocaleString("en-IN")}</td>
-    <td>${esc(r.e)}</td><td class="num"><b>${inr(r.v)}</b></td></tr>`,
-});
-table({
-  data: DATA.risk, sort: "v", table: $("#rrows").closest("table"), body: $("#rrows"), q: $("#rq"), count: $("#rcount"),
-  pageEl: $("#rpage"), prev: $("#rprev"), next: $("#rnext"), text: (r) => r.i + " " + r.b + " " + r.s,
-  filters: [[$("#rs"), "s", (r, v) => r.s === v], [$("#rm"), "m", (r, v) => (v === "moved") === (r.m > 0)]],
-  row: (r) => `<tr><td class="item">${esc(r.i)}</td><td>${esc(r.s)}</td><td>${esc(r.b)}</td><td>${esc(r.e)}</td>
-    <td class="num">${r.q.toLocaleString("en-IN")}</td><td class="num">${r.w.toLocaleString("en-IN")}</td>
-    <td><span class="prob"><span class="t"><span style="width:${r.p * 100}%"></span></span>${Math.round(r.p * 100)}%</span></td>
-    <td class="num"><b>${inr(r.v)}</b></td>
-    <td>${r.m ? `<span class="chip moved">${r.m.toLocaleString("en-IN")} moved</span>` : `<span class="chip stay">not covered</span>`}</td></tr>`,
-});
+const movedValue = D.plan.reduce((a, r) => a + r.v, 0);
+$("#plan-h").textContent = `${num(D.plan.length)} transfers rescue ${lakh(movedValue)} of stock before it expires`;
+const planRows = table({data: D.plan, sort: "v", table: $("#ptable"), q: $("#pq"), count: $("#pcount"), pageEl: $("#ppage"), prev: $("#pprev"), next: $("#pnext"),
+  text: (r) => r.i + " " + r.b, filters: [[$("#pf"), "f", (r, v) => r.f === v], [$("#pt"), "t", (r, v) => r.t === v]],
+  row: (r) => `<tr><td class="item" data-l="Medicine">${esc(r.i)}</td><td data-l="Batch">${esc(r.b)}</td><td class="route" data-l="Route"><span>${esc(store(r.f))}<i>→</i>${esc(store(r.t))}</span></td>
+    <td class="n" data-l="Units">${num(r.u)}</td><td data-l="Expires">${esc(r.e)}</td><td class="n" data-l="Value saved"><b>${inr(r.v)}</b></td></tr>`});
+$("#risk-h").textContent = `${num(D.risk_total.batches)} batches are likely to expire unsold, worth ${lakh(D.risk_total.value)}`;
+table({data: D.risk, sort: "v", table: $("#rtable"), q: $("#rq"), count: $("#rcount"), pageEl: $("#rpage"), prev: $("#rprev"), next: $("#rnext"),
+  text: (r) => r.i + " " + r.b + " " + store(r.s), filters: [[$("#rs"), "s", (r, v) => r.s === v], [$("#rm"), "m", (r, v) => (v === "ok") === (r.m > 0)]],
+  row: (r) => `<tr><td class="item" data-l="Medicine">${esc(r.i)}</td><td data-l="Store">${esc(store(r.s))}</td><td data-l="Batch">${esc(r.b)}</td><td data-l="Expires">${esc(r.e)}</td>
+    <td class="n" data-l="On hand">${num(r.q)}</td><td class="n" data-l="Expected unsold">${num(r.w)}</td>
+    <td data-l="Chance of waste"><span class="prob"><span class="t"><span style="width:${r.p * 100}%"></span></span>${Math.round(r.p * 100)}%</span></td>
+    <td class="n" data-l="Value at risk"><b>${inr(r.v)}</b></td><td data-l="Plan">${r.m ? `<span class="chip ok">${num(r.m)} covered</span>` : `<span class="chip no">Not covered</span>`}</td></tr>`});
 $("#pexport").onclick = () => {
-  const list = planTable.rows(), cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
-  const csv = ["Item,Batch,From,To,Units,Expires,Unit cost,Value saved", ...list.map((r) => [r.i, r.b, r.f, r.t, r.u, r.e, r.c, r.v.toFixed(2)].map(cell).join(","))].join("\r\n");
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" }));
+  const list = planRows(), cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const csv = ["Medicine,Batch,From,To,Units,Expires,Unit cost,Value saved", ...list.map((r) => [r.i, r.b, r.f, r.t, r.u, r.e, r.c, r.v.toFixed(2)].map(cell).join(","))].join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], {type: "text/csv"}));
   a.download = "transfer_plan_filtered.csv"; a.click(); URL.revokeObjectURL(a.href);
 };
+$("#about").textContent = `Synthetic data: ${M.items} medicines, ${M.stores.length} stores, ${num(M.batches)} batches and ${M.horizon} days of demand generated by the project, so no real hospital data is used. This page was generated in ${M.seconds}s; the transfer plan and at-risk batches are also saved as CSV files.`;
+
+const charts = [["#hero-fig", drawHero], ["#fc-fig", drawFc], ["#net-fig", drawNet]];
+const observers = charts.map(([sel, fn]) => { try { fn(); } catch (e) { console.error(sel, e); } return watch($(sel), () => { try { fn(); } catch (e) { console.error(sel, e); } }); });
+}
 </script>
 </body>
 </html>

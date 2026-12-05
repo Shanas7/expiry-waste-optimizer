@@ -31,6 +31,7 @@ def simulate(batches: pd.DataFrame, actual: np.ndarray, plan: pd.DataFrame | Non
     n_stores = actual.shape[1]
     waste_units = np.zeros(n_stores); waste_value = np.zeros(n_stores); sold = np.zeros(n_stores)
     lost = np.zeros(n_stores)
+    waste_by_day = np.zeros(horizon)   # value expiring unsold on each day
     for (i, s), shelf in shelves.items():
         shelf.sort(key=lambda x: x[0])
         demand = actual[i, s]
@@ -46,6 +47,7 @@ def simulate(batches: pd.DataFrame, actual: np.ndarray, plan: pd.DataFrame | Non
         for exp, q, _, cost in shelf:
             if q and exp <= horizon:
                 waste_units[s] += q; waste_value[s] += q * cost
+                waste_by_day[max(exp - 1, 0)] += q * cost
     transfer_units = int(plan["units"].sum()) if plan is not None and len(plan) else 0
     return {
         "waste_units": float(waste_units.sum()), "waste_value": float(waste_value.sum()),
@@ -53,4 +55,5 @@ def simulate(batches: pd.DataFrame, actual: np.ndarray, plan: pd.DataFrame | Non
         "transfer_units": transfer_units, "transfer_cost": transfer_units * handling_per_unit,
         "moves": int(len(plan)) if plan is not None else 0,
         "by_store": {"waste_value": waste_value.round(2).tolist(), "units_sold": sold.tolist()},
+        "waste_by_day": waste_by_day.round(2).tolist(),
     }

@@ -7,10 +7,11 @@ save the most money. Each plan is then scored against the demand that *actually*
 
 **Pipeline:** forecast → expiry risk (Monte Carlo + FEFO) → transfer plan (linear programming) → day-by-day simulation → dashboard and REST API.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/dashboard-dark.png">
-  <img alt="Expiry Waste Optimizer dashboard: waste with no action Rs 18.4 lakh, with the plan Rs 9.6 lakh, 47.8% waste cut, 278 transfers; waste by policy and by store, held-out results and forecast accuracy" src="docs/dashboard-light.png">
-</picture>
+![Report intro: "Moving medicines between stores cuts expiry waste by 62%", key figures, and six months of cumulative waste with no action versus the plan](docs/intro.png)
+
+The report (`output/report.html`, one self-contained file) opens with the finding and the worked example above. A "How it works" section follows, with one chart per step, all drawn from the run: a forecast against actual demand, the batches most likely to expire, a map of the planned transfers between stores, and the held-out check.
+
+![How it works: forecast vs actual, batches at risk, transfer network between the five stores, and held-out results](docs/how-it-works.png)
 
 ## Results
 
@@ -45,7 +46,7 @@ The planner was designed and tuned on **one development scenario (seed 42) only*
 | Expiry risk | `ewo/risk.py` | 300 demand simulations per item and store (gamma-Poisson, with over-dispersion estimated from history). A closed-form FEFO rule gives each batch's expected unsold units and chance of waste. A test checks it against the day-by-day simulator. |
 | Transfer plan | `ewo/optimize.py` | One linear program per item (SciPy HiGHS). It maximises value saved minus handling cost. Constraints: a batch ships at most its expected unsold units; a destination absorbs only what it is forecast to sell before each expiry date, after its own stock; at-risk stores don't receive. Moves under ₹150 are dropped. |
 | Scoring | `ewo/simulate.py` | Day-by-day FEFO simulation on the actual future demand, with a 2-day transfer lead time and ₹1.5/unit handling cost. |
-| Interfaces | `ewo/report.py`, `ewo/api.py` | Interactive dashboard (single HTML file), CSV exports, and a FastAPI service. |
+| Interfaces | `ewo/report.py`, `ewo/api.py` | Interactive report (single HTML file): intro with the headline result, a six-month waste timeline with hover, an animated transfer map, held-out check, searchable transfer plan and at-risk tables with CSV export, light and dark mode. Plus a FastAPI service. |
 
 **The one tuned setting:** the share of a destination's forecast the plan may rely on. It was swept from 0.6 to 1.5 on the development scenario. Savings peaked at 1.0–1.1, and **1.0** was chosen: never plan to sell more than the forecast.
 
