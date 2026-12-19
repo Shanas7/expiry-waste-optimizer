@@ -3,84 +3,184 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Expiry Waste Optimizer: forecasts demand, finds medicine batches that will expire unsold and plans transfers between hospital pharmacy stores.">
 <title>Expiry Waste Optimizer</title>
+<script>
+/* Before first paint: apply a saved theme, and decide whether the opening scene plays (once per visit).
+   ?intro=1 forces it, ?intro=0 skips it. Reduced motion gets a plain fade instead of the scene. */
+(function () {
+  var d = document.documentElement;
+  try { var t = localStorage.getItem("ewo-theme"); if (t === "light" || t === "dark") d.setAttribute("data-theme", t); } catch (e) {}
+  try {
+    var q = new URLSearchParams(location.search).get("intro");
+    if (q !== "0" && (q === "1" || !sessionStorage.getItem("ewo-intro-seen")))
+      d.setAttribute("data-intro", matchMedia("(prefers-reduced-motion: reduce)").matches ? "fade" : "play");
+  } catch (e) {}
+})();
+</script>
 <style>
-/* VOICE work: a pharmacy operations report a hospital manager or an interviewer reads in a minute
+/* VOICE work: a pharmacy operations app a hospital manager or an interviewer reads in a minute
    IDEA the store network's transfer manifest: what will expire, where it should go, what that saves
    PICTURE six months of cumulative waste, no action against the plan; the gap between them is the saving
    COLOUR deep pharmacy-green field, white ground, red for waste, green for the plan, greys for context
    TYPE system sans: heavy, tight display weight over a calm 16px text
-   LAYOUT laptop: green band with nav, title and lede left, three figures right, the chart full width beneath;
-          phone: title, figures, chart, then each section stacked */
+   MOTION one opening scene (boxes on a timeline toward expiry, most rerouted in time), then quiet:
+          numbers count up once, charts draw once, views cross-fade; all of it off under reduced motion */
 :root{color-scheme:light dark;
   --bg:light-dark(#ffffff,#0b1411);--ink:light-dark(#0f1f1a,#e6eeea);--muted:light-dark(#55665f,#9db0a8);
   --line:light-dark(#e2e8e5,#22322c);--panel:light-dark(#f4f7f5,#111d19);--panel-2:light-dark(#e9efec,#18261f);
   --waste:light-dark(#ec4647,#eb6263);--plan:light-dark(#008a17,#00a888);--quiet:light-dark(#98a59f,#6f8079);
-  --quiet-2:light-dark(#c9d2ce,#46554f);
+  --quiet-2:light-dark(#c9d2ce,#46554f);--ok-ink:light-dark(#00650f,#5ee0bd);--bad-ink:light-dark(#b42318,#ff9a92);
+  --shade:light-dark(rgba(10,42,32,.10),rgba(0,0,0,.5));--hover:light-dark(#f4f7f5,#13211c);
   --field:#0a2a20;--field-2:#0f3a2c;--on:#f2f7f4;--on-muted:rgba(242,247,244,.74);--on-line:rgba(242,247,244,.14);
-  --b-waste:#eb6263;--b-plan:#00a888;--b-quiet:rgba(242,247,244,.55);--b-quiet-2:rgba(242,247,244,.32)}
+  --b-waste:#eb6263;--b-plan:#00a888;--b-quiet:rgba(242,247,244,.55);--b-quiet-2:rgba(242,247,244,.32);
+  --ease:cubic-bezier(.2,.7,.2,1);
+  --sans:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+  --display:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;overflow-x:clip}
+[hidden]{display:none!important}
+html{scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
 a{color:inherit}
-h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;letter-spacing:-.02em;margin:0}
+h1,h2,h3{font-family:var(--display);letter-spacing:-.02em;margin:0}
 h1{font-size:clamp(32px,4.3vw,52px);line-height:1.05;font-weight:700}
-h2{font-size:clamp(22px,2.2vw,28px);line-height:1.15;font-weight:700}
+h2{font-size:clamp(24px,2.4vw,30px);line-height:1.15;font-weight:700}
 h3{font-size:19px;line-height:1.25;font-weight:650}
 p{margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--plan);outline-offset:2px}
+[data-focus]:focus{outline:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.skip-link{position:fixed;left:12px;top:-60px;z-index:200;background:var(--bg);color:var(--ink);padding:8px 12px;border-radius:8px;box-shadow:0 4px 14px var(--shade);transition:top .2s}
+.skip-link:focus{top:12px}
 .band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1240px;margin:0 auto}
-.hero{background:var(--field);color:var(--on);padding-top:0}
-nav{display:flex;align-items:center;gap:20px;min-height:60px;border-bottom:1px solid var(--on-line);margin-bottom:clamp(22px,3vw,36px)}
-.mark{display:flex;align-items:center;gap:10px;font-weight:700;white-space:nowrap}
-.mark svg{width:26px;height:26px}
-.links{display:flex;gap:4px 18px;margin-left:auto;overflow-x:auto;scrollbar-width:none;font-size:14px}
-.links a{flex:none;text-decoration:none;color:var(--on-muted);white-space:nowrap;padding:6px 0}
-.mark{flex:none}
-.short{display:none}
-.links a:hover,.links a:focus-visible{color:var(--on)}
+
+/* ---------- app bar ---------- */
+.appbar{position:sticky;top:0;z-index:50;background:var(--field);color:var(--on);border-bottom:1px solid var(--on-line);transition:box-shadow .3s}
+.appbar.raised{box-shadow:0 6px 20px rgba(0,0,0,.22)}
+.appbar-in{display:flex;align-items:center;gap:8px 20px;min-height:62px;padding-inline:max(5vw,16px)}
+.mark{display:flex;align-items:center;gap:10px;font-weight:700;white-space:nowrap;text-decoration:none;flex:none;border-radius:8px}
+.mark svg{width:28px;height:28px;flex:none;transition:transform .6s var(--ease)}
+.mark:hover svg{transform:rotate(90deg)}
+.tabs{position:relative;display:flex;gap:2px;margin-left:auto;overflow-x:auto;scrollbar-width:none;padding-block:9px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs a{flex:none;position:relative;padding:7px 12px;border-radius:8px;font-size:14px;font-weight:600;color:var(--on-muted);text-decoration:none;white-space:nowrap;transition:color .2s,background-color .2s}
+.tabs a:hover{color:var(--on);background:rgba(242,247,244,.08)}
+.tabs a:active{background:rgba(242,247,244,.13)}
+.tabs a[aria-current=page]{color:var(--on)}
+.tabs .ink{position:absolute;left:0;bottom:3px;height:2px;width:0;border-radius:2px;background:var(--b-plan);transition:transform .4s var(--ease),width .4s var(--ease);pointer-events:none}
+.actions{display:flex;gap:2px;flex:none}
+.icon-btn{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;border:0;background:transparent;color:var(--on-muted);cursor:pointer;text-decoration:none;transition:background-color .2s,color .2s,transform .15s}
+.icon-btn:hover{background:rgba(242,247,244,.09);color:var(--on)}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn svg{width:19px;height:19px}
+.appbar :focus-visible,.hero :focus-visible,.foot :focus-visible{outline-color:var(--b-plan)}
+#theme .sun,#theme[data-mode=dark] .moon{display:none}
+#theme[data-mode=dark] .sun{display:block}
+@media (max-width:860px){
+  .appbar-in{flex-wrap:wrap;min-height:0;padding-top:10px}
+  .actions{margin-left:auto}
+  .tabs{order:3;flex:1 1 100%;margin:0 -12px;padding:4px 12px 8px}
+  .tabs .ink{bottom:2px}}
+@media (max-width:420px){.mark .long{display:none}}
+.mark .short{display:none}
+@media (max-width:420px){.mark .short{display:inline}}
+
+/* ---------- views ---------- */
+.view[hidden]{display:none}
+.view{outline:none}
+.view-in{animation:view-in .38s var(--ease) both}
+@keyframes view-in{from{opacity:0;transform:translateY(10px)}}
+.vt-view main{view-transition-name:main}
+::view-transition-old(main){animation:.16s ease both vt-out}
+::view-transition-new(main){animation:.34s var(--ease) both vt-in}
+@keyframes vt-out{to{opacity:0;transform:translateY(-6px)}}
+@keyframes vt-in{from{opacity:0;transform:translateY(12px)}}
+.vt-theme::view-transition-old(root),.vt-theme::view-transition-new(root){animation:none;mix-blend-mode:normal}
+.vt-theme::view-transition-old(root){z-index:1}
+.vt-theme::view-transition-new(root){z-index:2}
+
+/* ---------- hero (overview) ---------- */
+.hero{background:var(--field);color:var(--on);padding-top:clamp(22px,3vw,40px)}
+.eyebrow{font-size:13px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.hero .eyebrow{color:#7fd6bf}
 .top{display:grid;gap:18px 48px;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-areas:"title title" "lede figs";align-items:start}
 .top h1{grid-area:title}
 .lede{grid-area:lede;font-size:17px;max-width:62ch;color:var(--on-muted)}
 .figs{grid-area:figs;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:0}
 .figs div{border-top:1px solid var(--on-line);padding-top:10px}
-.figs dt{font-size:clamp(28px,2.8vw,38px);font-weight:700;line-height:1.05;letter-spacing:-.02em}
+.figs dt{font-size:clamp(28px,2.8vw,38px);font-weight:700;line-height:1.05;letter-spacing:-.02em;white-space:nowrap}
 .figs dd{margin:4px 0 0;color:var(--on-muted);font-size:14px}
+.num{display:inline-block}
 .hero-chart{margin:clamp(22px,3vw,34px) 0 0}
 .cap{font-size:15px;color:var(--on-muted)}
 .cap b{color:var(--on)}
 .fig{position:relative;outline:none}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .fig:focus-visible{box-shadow:0 0 0 2px var(--plan);border-radius:6px}
-#hero-fig{height:clamp(280px,40vh,400px);margin-top:10px}
+#hero-fig{height:clamp(280px,40vh,400px);margin-top:10px;cursor:crosshair}
 svg text{font-size:13px;paint-order:stroke;stroke-linejoin:round}
 .hero svg text{fill:var(--on-muted);stroke:var(--field);stroke-width:4px}
 main svg text{fill:var(--muted);stroke:var(--bg);stroke-width:4px}
 .panel svg text,.step svg text{stroke:var(--panel)}
 svg text.strong{font-weight:650}
 .hero svg text.strong{fill:var(--on)}
-main svg text.strong{fill:var(--ink)}
+main .step svg text.strong,main .panel svg text.strong{fill:var(--ink)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin-top:10px}
 .hero .legend{color:var(--on-muted)}
 main .legend{color:var(--muted)}
 .key{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:7px}
 .key.box{height:10px;width:12px;border-radius:3px}
-.tip{position:absolute;top:6px;z-index:2;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;min-width:180px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
-.hero .tip{background:var(--field-2);color:var(--on);border-color:var(--on-line)}
-.tip b{display:block;margin-bottom:4px}
-.tip div{display:flex;align-items:center;gap:8px;justify-content:space-between}
-.tip span{display:flex;align-items:center;gap:6px}
-.tip i{display:inline-block;width:10px;height:3px;border-radius:2px}
-.head{display:grid;gap:8px;margin-bottom:22px;max-width:760px}
+.tip{position:absolute;top:6px;z-index:3;pointer-events:none;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:13px;min-width:190px;box-shadow:0 8px 24px var(--shade);transition:left .08s linear}
+.hero .tip{background:var(--field-2);color:var(--on);border-color:var(--on-line);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.tip .t{display:block;margin-bottom:5px;font-weight:650}
+.tip div{display:flex;align-items:center;gap:10px;justify-content:space-between;line-height:1.7}
+.tip span{display:flex;align-items:center;gap:7px;color:var(--muted)}
+.hero .tip span{color:var(--on-muted)}
+.tip i{display:inline-block;width:12px;height:3px;border-radius:2px}
+.tip b{font-variant-numeric:tabular-nums}
+.tv{margin-top:12px;font-size:14px}
+.tv summary{cursor:pointer;color:var(--muted);width:max-content;border-radius:6px;padding:2px 0;list-style:none;display:flex;align-items:center;gap:6px}
+.tv summary::-webkit-details-marker{display:none}
+.tv summary::before{content:"";width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(-45deg);transition:transform .2s}
+.tv[open] summary::before{transform:rotate(45deg)}
+.tv summary:hover{color:var(--ink)}
+.hero .tv summary{color:var(--on-muted)}
+.hero .tv summary:hover{color:var(--on)}
+.tv .scroll{margin-top:10px;max-height:320px;overflow:auto}
+.hero .tv .scroll{border-color:var(--on-line)}
+.hero .tv table{color:var(--on)}
+.hero .tv th{background:var(--field-2);color:var(--on-muted)}
+.hero .tv td{border-color:var(--on-line)}
+
+/* ---------- explore cards ---------- */
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.card-link{display:grid;gap:8px;align-content:start;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--bg);text-decoration:none;transition:border-color .2s,box-shadow .25s,transform .25s var(--ease)}
+.card-link:hover{border-color:color-mix(in srgb,var(--plan) 45%,var(--line));box-shadow:0 10px 26px var(--shade);transform:translateY(-2px)}
+.card-link:active{transform:translateY(0) scale(.99)}
+.card-link .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--plan) 12%,transparent);color:var(--ok-ink)}
+.card-link .ic svg{width:20px;height:20px}
+.card-link b{font-size:16px}
+.card-link span{color:var(--muted);font-size:14px}
+.card-link .go{display:flex;align-items:center;gap:6px;color:var(--ok-ink);font-weight:650;font-size:14px;margin-top:4px}
+.card-link .go svg{width:16px;height:16px;transition:transform .25s var(--ease)}
+.card-link:hover .go svg{transform:translateX(4px)}
+
+/* ---------- sections ---------- */
+.head{display:grid;gap:8px;margin-bottom:22px;max-width:780px}
 .sub{color:var(--muted);font-size:15px}
 .steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.step,.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px}
+.step,.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;transition:box-shadow .25s,border-color .25s}
+.step:hover,.panel:hover{box-shadow:0 8px 24px var(--shade)}
 .step{display:grid;grid-template-rows:auto 1fr;gap:14px}
+.step .no{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--field);color:var(--on);font-size:13px;font-weight:700;margin-bottom:10px}
 .step p{color:var(--muted);margin-top:6px;font-size:15px}
 .step p b,.panel p b{color:var(--ink)}
-.sfig{display:flex;flex-direction:column;justify-content:center}
+.sfig{display:flex;flex-direction:column;justify-content:flex-start}
 .sfig .fig{height:240px}
 .note{font-size:14px;color:var(--muted);margin-top:10px}
 .rows{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr) max-content;gap:12px 14px;align-items:center;font-size:14px}
@@ -89,6 +189,10 @@ main .legend{color:var(--muted)}
 .r .lab small{display:block;color:var(--muted);font-size:13px}
 .r .val{text-align:right;white-space:nowrap;font-weight:650}
 .r .val small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.r.click .lab,.r.click .seg,.r.click .val{cursor:pointer}
+.r.click:hover .lab{text-decoration:underline;text-underline-offset:3px}
+.r.click button.lab{all:unset;cursor:pointer;line-height:1.3;border-radius:4px}
+.r.click button.lab:focus-visible{outline:2px solid var(--plan);outline-offset:2px}
 .seg{display:flex;gap:2px;height:12px}
 .seg span{display:block;height:100%;border-radius:4px}
 .bar{height:14px;background:var(--panel-2);border-radius:4px;position:relative}
@@ -110,153 +214,427 @@ main .legend{color:var(--muted)}
 .alt .panel svg text{stroke:var(--bg)}
 .alt .track .dot{box-shadow:0 0 0 2px var(--bg)}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.panel h2{font-size:21px}
+.panel h3{font-size:21px;font-family:var(--display)}
 .panel .sub{margin:6px 0 18px}
+#net-fig .node{cursor:pointer;outline:none}
+#net-fig .node circle{transition:stroke-width .2s,fill .2s}
+#net-fig .node:hover circle,#net-fig .node:focus-visible circle{stroke-width:3.5}
+#net-fig .node:focus-visible circle{stroke:var(--plan)}
+#net-fig path.edge{transition:opacity .25s}
+#net-fig.focus path.edge:not(.on),#net-fig.focus path.arrow:not(.on){opacity:.12}
+
+/* motion: things that grow or pop in the first time a view is shown */
+.grow{transform-origin:left center;transition:transform .9s var(--ease);transition-delay:calc(var(--d,0) * 1ms)}
+.pop{transition:opacity .45s ease,transform .6s var(--ease);transition-delay:calc(var(--d,0) * 1ms)}
+.anim .view:not(.in) .grow{transform:scaleX(0)}
+.anim .view:not(.in) .pop{opacity:0;transform:scale(.3)}
+
+/* ---------- tables ---------- */
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
-.search{flex:1 1 240px;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:0 10px}
+.search{flex:1 1 240px;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 10px;transition:border-color .2s,box-shadow .2s}
+.search:focus-within{border-color:var(--plan);box-shadow:0 0 0 3px color-mix(in srgb,var(--plan) 18%,transparent)}
+.search svg{width:17px;height:17px;color:var(--muted);flex:none}
 .search input{border:0;background:transparent;outline:none;padding:10px 0;width:100%;font:inherit;color:inherit}
-select,.btn{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;cursor:pointer}
-.btn{font-weight:650}
+.search kbd{font:12px var(--sans);color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:1px 6px}
+.search:focus-within kbd{display:none}
+select,.btn{font:inherit;font-size:14px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 10px;cursor:pointer;transition:background-color .2s,border-color .2s,transform .12s}
+select:hover,.btn:hover{border-color:var(--quiet)}
+.btn:active{transform:scale(.97)}
+.btn{font-weight:650;display:inline-flex;align-items:center;gap:7px}
+.btn svg{width:16px;height:16px}
 .btn.go{background:var(--field);border-color:var(--field);color:var(--on)}
-.btn:focus-visible,select:focus-visible,.search:focus-within{outline:2px solid var(--plan);outline-offset:1px}
-.btn:disabled{opacity:.4;cursor:default}
-.count{margin-left:auto;color:var(--muted);font-size:14px}
-.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.btn.go:hover{background:var(--field-2)}
+:root:not([data-theme=light]) .btn.go{border-color:var(--on-line)}
+select:focus-visible,.btn:focus-visible{outline:2px solid var(--plan);outline-offset:1px}
+.btn:disabled{opacity:.4;cursor:default;transform:none}
+.count{margin-left:auto;color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 12px}
+.chips:empty{display:none}
+.fchip{display:inline-flex;align-items:center;gap:6px;font-size:13px;border-radius:999px;padding:3px 6px 3px 11px;background:var(--panel-2);border:1px solid var(--line);cursor:pointer;transition:background-color .2s}
+.fchip:hover{background:var(--panel)}
+.fchip svg{width:14px;height:14px;color:var(--muted)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;
+  background:linear-gradient(to right,var(--bg) 40%,transparent) left center/36px 100% no-repeat local,linear-gradient(to left,var(--bg) 40%,transparent) right center/36px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%,var(--shade),transparent) left center/14px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,var(--shade),transparent) right center/14px 100% no-repeat scroll}
+.hero .scroll{background:none}
 table{width:100%;border-collapse:collapse;font-size:14px}
-th{text-align:left;background:var(--panel);color:var(--muted);font-weight:600;font-size:13px;padding:10px 12px;white-space:nowrap;cursor:pointer;user-select:none}
+th{text-align:left;background:var(--panel);color:var(--muted);font-weight:600;font-size:13px;padding:0;white-space:nowrap}
+th>span,th>button{display:flex;align-items:center;gap:4px;padding:10px 12px;width:100%}
+th>button{border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;text-align:inherit}
+th>button:hover{color:var(--ink)}
+th>button:focus-visible{outline-offset:-2px}
+th.n>span,th.n>button{justify-content:flex-end}
+th>button::after{content:"";width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:5px solid currentColor;opacity:.3;transition:transform .2s,opacity .2s}
+th[aria-sort=ascending]>button::after{transform:rotate(180deg);opacity:1}
+th[aria-sort=descending]>button::after{opacity:1}
+th[aria-sort]>button{color:var(--ink)}
 th.n,td.n{text-align:right}
-th[data-k]::after{content:" ↕";opacity:.35}
-th.asc::after{content:" ↑";opacity:1}
-th.desc::after{content:" ↓";opacity:1}
 td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:middle}
+tbody tr{transition:background-color .15s}
+tbody tr:hover{background:var(--hover)}
 td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
 td.item{font-weight:650}
+td.item small{display:block;font-weight:400;font-size:12.5px;color:var(--muted)}
+@media (min-width:601px){
+  #rtable td.item>span{display:block;white-space:nowrap}
+  #rtable td,#rtable th>button,#rtable th>span{padding-inline:10px}
+  #rtable .prob .t{width:48px}
+  td.nw,#ptable td{white-space:nowrap}}
+.anim tbody.fresh tr{animation:row-in .32s var(--ease) both;animation-delay:calc(var(--i,0) * 16ms)}
+@keyframes row-in{from{opacity:0;transform:translateY(4px)}}
 .route{white-space:nowrap}
 .route i{font-style:normal;color:var(--plan);font-weight:700;margin:0 6px}
-.chip{display:inline-block;font-size:13px;font-weight:650;border-radius:999px;padding:2px 10px;white-space:nowrap}
-.chip.ok{background:color-mix(in srgb,var(--plan) 14%,transparent);color:light-dark(#00650f,#5ee0bd)}
-.chip.no{background:color-mix(in srgb,var(--waste) 13%,transparent);color:light-dark(#b42318,#ff9a92)}
-.prob{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:650;border-radius:999px;padding:2px 10px 2px 8px;white-space:nowrap}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%}
+.chip.ok{background:color-mix(in srgb,var(--plan) 13%,transparent);color:var(--ok-ink)}
+.chip.ok::before{background:var(--plan)}
+.chip.no{background:color-mix(in srgb,var(--waste) 12%,transparent);color:var(--bad-ink)}
+.chip.no::before{background:var(--waste)}
+.prob{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;font-variant-numeric:tabular-nums}
 .prob .t{width:64px;height:6px;background:var(--panel-2);border-radius:3px;overflow:hidden}
 .prob .t span{display:block;height:100%;background:var(--waste);border-radius:3px}
-.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:14px}
-.empty{padding:26px;text-align:center;color:var(--muted)}
-footer{background:var(--field);color:var(--on-muted);font-size:14px}
-footer .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}
-footer h2{color:var(--on);font-size:20px;margin-bottom:8px}
-footer a{color:var(--on)}
-.stack-l{display:none}
-@media (max-width:900px){.top{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "lede" "figs"}.two,.steps,footer .wrap{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(auto-fit,minmax(9em,1fr))}}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;color:var(--muted);font-size:14px;flex-wrap:wrap}
+.pager div{display:flex;gap:6px}
+.empty{padding:34px 16px;text-align:center;color:var(--muted)}
+.empty svg{width:40px;height:40px;color:var(--quiet);margin-bottom:6px}
+.empty b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}
+.empty .btn{margin-top:12px}
+.skel{display:block;border-radius:6px;background:linear-gradient(90deg,var(--sk-a) 25%,var(--sk-b) 37%,var(--sk-a) 63%);background-size:400% 100%;animation:shimmer 1.4s ease infinite}
+.hero .skel{--sk-a:rgba(242,247,244,.06);--sk-b:rgba(242,247,244,.15)}
+main .skel{--sk-a:var(--panel);--sk-b:var(--panel-2)}
+@keyframes shimmer{from{background-position:100% 50%}to{background-position:0 50%}}
+.empty-report{max-width:620px;margin:12vh auto;text-align:center;display:grid;gap:12px;justify-items:center}
+.empty-report svg{width:56px;height:56px;color:var(--plan)}
+.empty-report code{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:2px 6px}
+
+/* ---------- footer + toast ---------- */
+.foot{background:var(--field);color:var(--on-muted);font-size:14px}
+.foot .wrap{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}
+.foot h2{color:var(--on);font-size:20px;margin-bottom:8px}
+.foot a{color:var(--on)}
+.toast{position:fixed;left:50%;bottom:24px;z-index:90;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 32px);transform:translate(-50%,18px);opacity:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px var(--shade);transition:opacity .25s,transform .35s var(--ease);pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.toast svg{width:18px;height:18px;color:var(--plan);flex:none}
+
+@media (max-width:1000px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.top{grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "lede" "figs"}.two,.steps,.foot .wrap{grid-template-columns:minmax(0,1fr)}.figs{grid-template-columns:repeat(auto-fit,minmax(9em,1fr))}}
 @media (max-width:600px){
-  .rows{grid-template-columns:minmax(0,1fr) max-content;row-gap:6px}.r .lab{grid-column:1/-1;margin-top:6px}
+  .cards{grid-template-columns:minmax(0,1fr)}
+  .rows{grid-template-columns:minmax(0,1fr) max-content;row-gap:6px}.rows .r .lab,.rows .r.click button.lab{grid-column:1/-1;margin-top:6px}
   table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding:10px 12px;border-top:1px solid var(--line)}
+  .stack tr:first-child{border-top:0}
   .stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}
-  .stack td::before{content:attr(data-l);color:var(--muted);text-align:left}.stack td.item{font-size:14px}
-  .count{margin-left:0;width:100%}.mark span{display:none}.long{display:none}.short{display:inline}.figs dt{font-size:26px}}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  .stack td::before{content:attr(data-l);color:var(--muted);text-align:left;font-weight:400}.stack td.item{font-size:14px}
+  .stack td.empty-cell{display:block;text-align:center}.stack td.empty-cell::before{content:none}
+  .count{margin-left:0;width:100%}.long{display:none}.short{display:inline}.figs dt{font-size:26px}
+  .search kbd{display:none}}
+.short{display:none}
+
+/* ---------- opening scene ---------- */
+.intro{display:none}
+:root[data-intro] .intro{position:fixed;inset:0;z-index:100;display:grid;place-items:center;overflow:hidden;color:var(--on);
+  background:radial-gradient(120% 90% at 50% 38%,#0f3a2c 0%,var(--field) 62%);animation:intro-bail .3s ease 2.4s forwards}
+:root[data-intro] .intro.running{animation-delay:8s}
+@keyframes intro-bail{to{opacity:0;visibility:hidden}}
+.intro-stage{grid-area:1/1;width:min(980px,92vw);display:grid;gap:16px}
+.intro-head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:14px;color:var(--on-muted);margin-bottom:22px}
+.intro-brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--on)}
+.intro-brand svg{width:26px;height:26px}
+.intro-day{font-variant-numeric:tabular-nums;white-space:nowrap}
+.intro-day b{color:var(--on);font-weight:650}
+.intro-lanes{position:relative;height:clamp(230px,46vh,380px)}
+.intro-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 22px;font-size:13px;color:var(--on-muted)}
+.intro-foot i{display:inline-block;width:12px;height:9px;border-radius:3px;margin-right:7px;vertical-align:-1px}
+.intro-cut{margin-left:auto;font-size:15px}
+.intro-cut b{color:var(--on);font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;margin-left:6px}
+.lane-lab{position:absolute;left:0;font-size:13px;color:var(--on-muted);white-space:nowrap;transform:translateY(-50%)}
+.lane-rule{position:absolute;height:1px;background:var(--on-line);transform-origin:left center}
+.exp{position:absolute;top:-4px;bottom:-4px;width:0;border-left:1.5px dashed rgba(235,98,99,.8);transform-origin:top center}
+.exp-lab{position:absolute;top:-26px;font-size:13px;font-weight:650;color:#ff9a92;transform:translateX(-50%);white-space:nowrap}
+.trails{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.ibox{position:absolute;left:0;top:0;width:26px;height:18px;margin:-9px 0 0 -13px;border-radius:5px;background:#d5e5de;box-shadow:0 1px 0 rgba(0,0,0,.3);will-change:transform}
+.ibox .cr::before,.ibox .cr::after{content:"";position:absolute;left:50%;top:50%;background:#0a2a20;border-radius:1px}
+.ibox .cr::before{width:10px;height:3px;margin:-1.5px 0 0 -5px}
+.ibox .cr::after{width:3px;height:10px;margin:-5px 0 0 -1.5px}
+.ibox .cr{position:absolute;inset:0}
+.ibox svg{position:absolute;inset:0;margin:auto;width:13px;height:13px;opacity:0}
+.intro-title{grid-area:1/1;text-align:center;width:min(920px,90vw);opacity:0}
+.intro-eyebrow{display:inline-flex;align-items:center;gap:10px;font-size:14px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:#7fd6bf}
+.intro-eyebrow svg{width:26px;height:26px}
+.intro-h{font:700 clamp(30px,4.8vw,58px)/1.06 var(--display);letter-spacing:-.025em;margin:14px 0 12px;color:var(--on)}
+.intro-h b{color:#5ee0bd;font-weight:700}
+.intro-sub{color:var(--on-muted);font-size:16px}
+.intro-skip{position:absolute;right:max(20px,4vw);bottom:max(24px,5vh);display:inline-flex;align-items:center;gap:10px;padding:9px 12px 9px 16px;border-radius:999px;border:1px solid var(--on-line);background:rgba(242,247,244,.06);color:var(--on);font-size:14px;font-weight:600;cursor:pointer;transition:background-color .2s,transform .15s}
+.intro-skip:hover{background:rgba(242,247,244,.14)}
+.intro-skip:active{transform:scale(.96)}
+.intro-skip:focus-visible{outline:2px solid var(--b-plan);outline-offset:2px}
+.intro-skip kbd{font:12px var(--sans);color:var(--on-muted);border:1px solid var(--on-line);border-radius:5px;padding:1px 6px}
+.intro-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(242,247,244,.07)}
+.intro-bar span{display:block;height:100%;background:var(--b-plan);transform-origin:left center;transform:scaleX(0)}
+:root[data-intro=fade] .intro-stage,:root[data-intro=fade] .intro-bar{display:none}
+:root[data-intro=fade] .intro-title{opacity:1}
+@media (max-width:600px){.intro-foot span:not(.intro-cut){display:none}.intro-cut{margin-left:0}.intro-skip{left:50%;right:auto;transform:translateX(-50%)}.intro-skip:active{transform:translateX(-50%) scale(.96)}}
+
+@media (prefers-reduced-motion:reduce){
+  .skel{animation:none}
+  .view-in,.anim tbody.fresh tr{animation:none}
+  .grow,.pop,.card-link,.tabs .ink,.toast,.mark svg{transition:none}
+  .card-link:hover{transform:none}}
+@media print{.appbar,.intro,.toast,.tools,.pager,.tv{display:none!important}.view[hidden]{display:block}.hero,.foot{background:none;color:#000}}
 </style>
 </head>
 <body>
-<header class="band hero" id="top">
-  <div class="wrap">
-    <nav aria-label="Sections">
-      <div class="mark"><svg viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" fill="#00a888"/><path d="M10 5h6v5h5v6h-5v5h-6v-5H5v-6h5z" fill="#0a2a20"/></svg><span>Expiry Waste Optimizer</span></div>
-      <div class="links"><a href="#how">How it works</a><a href="#results">Results</a><a href="#plan">Transfer plan</a><a href="#risk">At-risk batches</a><a href="https://github.com/Shanas7">GitHub</a></div>
-    </nav>
-    <div class="top">
-        <h1 id="title">Moving medicines between stores cuts expiry waste</h1>
-        <p class="lede">Hospital pharmacies throw away medicines that expire on one store's shelf while another store in the same hospital runs short. <span class="long">This project forecasts demand for every medicine in every store, finds the batches that will expire unsold, and plans transfers to the stores that will sell them in time. Every plan is then replayed against the demand that actually happened.</span><span class="short">This project plans transfers that save them, and checks every plan against real demand.</span></p>
-      <dl class="figs" id="figs"></dl>
+<div class="intro" id="intro">
+  <div class="intro-stage" aria-hidden="true">
+    <div class="intro-head">
+      <span class="intro-brand"><svg viewBox="0 0 26 26"><rect width="26" height="26" rx="6" fill="#00a888"/><path d="M10 5h6v5h5v6h-5v5h-6v-5H5v-6h5z" fill="#0a2a20"/></svg>Expiry Waste Optimizer</span>
+      <span class="intro-day"><b id="i-day">Day 0</b> of <span id="i-horizon">180</span></span>
     </div>
-    <figure class="hero-chart">
-      <figcaption class="cap" id="hero-cap"></figcaption>
-      <div class="fig" id="hero-fig" tabindex="0" role="img" aria-label="Cumulative expiry waste over six months by policy"><svg></svg><div class="tip" hidden></div></div>
-      <div class="legend" id="hero-legend"></div>
-    </figure>
+    <div class="intro-lanes" id="i-lanes"></div>
+    <div class="intro-foot">
+      <span><i style="background:#00a888"></i>Moved to a store that sells it in time</span>
+      <span><i style="background:#eb6263"></i>Expires on the shelf</span>
+      <span class="intro-cut">Waste cut<b id="i-cut">0%</b></span>
+    </div>
+  </div>
+  <div class="intro-title" aria-hidden="true">
+    <p class="intro-eyebrow"><svg viewBox="0 0 26 26"><rect width="26" height="26" rx="6" fill="#00a888"/><path d="M10 5h6v5h5v6h-5v5h-6v-5H5v-6h5z" fill="#0a2a20"/></svg>Expiry Waste Optimizer</p>
+    <p class="intro-h" id="i-h">Moving medicines between stores cuts expiry waste</p>
+    <p class="intro-sub" id="i-sub">Forecast demand, find the stock that will expire, and move it in time.</p>
+  </div>
+  <button class="intro-skip" type="button">Skip intro <kbd>Esc</kbd></button>
+  <div class="intro-bar" aria-hidden="true"><span></span></div>
+</div>
+
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="appbar" id="appbar">
+  <div class="appbar-in">
+    <a class="mark" href="#overview" aria-label="Expiry Waste Optimizer: overview"><svg viewBox="0 0 26 26" aria-hidden="true"><rect width="26" height="26" rx="6" fill="#00a888"/><path d="M10 5h6v5h5v6h-5v5h-6v-5H5v-6h5z" fill="#0a2a20"/></svg><span class="long">Expiry Waste Optimizer</span><span class="short">EWO</span></a>
+    <nav class="tabs" id="tabs" aria-label="Views">
+      <a href="#overview" data-view="overview">Overview</a>
+      <a href="#how" data-view="how">How it works</a>
+      <a href="#results" data-view="results">Results</a>
+      <a href="#plan" data-view="plan">Transfer plan</a>
+      <a href="#risk" data-view="risk">At-risk batches</a>
+      <span class="ink" aria-hidden="true"></span>
+    </nav>
+    <div class="actions">
+      <button class="icon-btn" id="replay" type="button" aria-label="Replay the opening scene" title="Replay the opening scene"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
+      <button class="icon-btn" id="theme" type="button" aria-label="Switch theme" title="Switch theme"><svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <a class="icon-btn" href="https://github.com/Shanas7/expiry-waste-optimizer" aria-label="Source code on GitHub" title="Source code on GitHub"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a>
+    </div>
   </div>
 </header>
 
-<main>
-  <section class="band" id="how">
-    <div class="wrap">
-      <div class="head"><h2>Forecast, find the risk, move the stock, then check it</h2>
-        <p class="sub">Four steps run in about ten seconds for 300 medicines across 5 stores. Each picture below is drawn from this run.</p></div>
-      <div class="steps">
-        <article class="step">
-          <div><h3>Forecast demand for every medicine in every store</h3><p id="s1"></p></div>
-          <div class="sfig"><div class="fig" id="fc-fig" tabindex="0" role="img" aria-label="Weekly demand and forecasts for one seasonal medicine"><svg></svg><div class="tip" hidden></div></div>
-            <div class="legend" id="fc-legend"></div></div>
-        </article>
-        <article class="step">
-          <div><h3>Find the stock that will expire unsold</h3><p id="s2"></p></div>
-          <div class="sfig"><div class="rows" id="risk-rows"></div>
-            <div class="legend"><span><i class="key box" style="background:var(--quiet-2)"></i>Expected to sell</span><span><i class="key box" style="background:var(--waste)"></i>Expected to expire unsold</span></div></div>
-        </article>
-        <article class="step">
-          <div><h3>Plan transfers to stores that will sell in time</h3><p id="s3"></p></div>
-          <div class="sfig"><div class="fig" id="net-fig" role="img" aria-label="Map of planned transfers between the five stores"><svg></svg></div><p class="note" id="net-note"></p></div>
-        </article>
-        <article class="step">
-          <div><h3>Check every plan against what actually happened</h3><p id="s4"></p></div>
-          <div class="sfig"><div class="rows" id="bench-rows"></div></div>
-        </article>
+<main id="main" tabindex="-1">
+  <div class="empty-report" id="empty-report" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 14h8"/></svg>
+    <h2>No report data in this file</h2>
+    <p class="sub">This is the dashboard template. Run <code>python -m ewo demo</code> to generate <code>output/report.html</code> with a scenario's results.</p>
+  </div>
+
+  <!-- ===== Overview ===== -->
+  <section class="view" data-view="overview" aria-labelledby="title">
+    <div class="band hero">
+      <div class="wrap">
+        <p class="eyebrow">Hospital pharmacy network · synthetic data</p>
+        <div class="top">
+          <h1 id="title" tabindex="-1" data-focus>Moving medicines between stores cuts expiry waste</h1>
+          <p class="lede">Hospital pharmacies throw away medicines that expire on one store's shelf while another store in the same hospital runs short. <span class="long">This project forecasts demand for every medicine in every store, finds the batches that will expire unsold, and plans transfers to the stores that will sell them in time. Every plan is then replayed against the demand that actually happened.</span><span class="short">This project plans transfers that save them, and checks every plan against real demand.</span></p>
+          <dl class="figs" id="figs">
+            <div><dt><span class="skel" style="width:90px;height:34px"></span></dt><dd><span class="skel" style="width:80%;height:14px;margin-top:6px"></span></dd></div>
+            <div><dt><span class="skel" style="width:110px;height:34px"></span></dt><dd><span class="skel" style="width:70%;height:14px;margin-top:6px"></span></dd></div>
+            <div><dt><span class="skel" style="width:90px;height:34px"></span></dt><dd><span class="skel" style="width:75%;height:14px;margin-top:6px"></span></dd></div>
+          </dl>
+        </div>
+        <figure class="hero-chart" style="margin-inline:0">
+          <figcaption class="cap" id="hero-cap"><span class="skel" style="width:60%;height:16px"></span></figcaption>
+          <div class="fig" id="hero-fig" tabindex="0" role="img" aria-label="Cumulative expiry waste over six months by policy"><svg></svg><div class="tip" hidden></div></div>
+          <div class="legend" id="hero-legend"></div>
+          <details class="tv"><summary>Show the chart as a table</summary><div class="scroll" id="hero-table"></div></details>
+        </figure>
+      </div>
+    </div>
+    <div class="band">
+      <div class="wrap">
+        <div class="head"><h2>Explore the run</h2><p class="sub">Each view below is drawn from this scenario. Everything is synthetic; nothing comes from a real hospital.</p></div>
+        <div class="cards" id="cards"></div>
       </div>
     </div>
   </section>
 
-  <section class="band alt" id="results">
-    <div class="wrap two">
-      <div class="panel"><h2 id="pol-h"></h2><p class="sub">Waste over the next 6 months in this scenario, by policy, scored on actual demand.</p><div class="rows" id="pol-rows"></div></div>
-      <div class="panel"><h2 id="st-h"></h2><p class="sub">Waste value by store, before and after the seasonal-forecast plan.</p><div class="rows" id="st-rows"></div>
-        <div class="legend"><span><i class="key box" style="background:var(--waste);border-radius:50%"></i>No action</span><span><i class="key box" style="background:var(--plan);border-radius:50%"></i>With the plan</span></div><p class="note" id="st-note"></p></div>
+  <!-- ===== How it works ===== -->
+  <section class="view" data-view="how" aria-labelledby="how-h" hidden>
+    <div class="band">
+      <div class="wrap">
+        <div class="head"><p class="eyebrow">How it works</p><h2 id="how-h" tabindex="-1" data-focus>Forecast, find the risk, move the stock, then check it</h2>
+          <p class="sub" id="how-sub">Four steps for 300 medicines across 5 stores. Each picture below is drawn from this run.</p></div>
+        <div class="steps">
+          <article class="step">
+            <div><span class="no">1</span><h3>Forecast demand for every medicine in every store</h3><p id="s1"></p></div>
+            <div class="sfig"><div class="fig" id="fc-fig" tabindex="0" role="img" aria-label="Weekly demand and forecasts for one seasonal medicine"><svg></svg><div class="tip" hidden></div></div>
+              <div class="legend" id="fc-legend"></div>
+              <details class="tv"><summary>Show as a table</summary><div class="scroll" id="fc-table"></div></details></div>
+          </article>
+          <article class="step">
+            <div><span class="no">2</span><h3>Find the stock that will expire unsold</h3><p id="s2"></p></div>
+            <div class="sfig"><div class="rows" id="risk-rows"></div>
+              <div class="legend"><span><i class="key box" style="background:var(--quiet-2)"></i>Expected to sell</span><span><i class="key box" style="background:var(--waste)"></i>Expected to expire unsold</span></div>
+              <p class="note">Select a medicine to see its batch in the at-risk list.</p></div>
+          </article>
+          <article class="step">
+            <div><span class="no">3</span><h3>Plan transfers to stores that will sell in time</h3><p id="s3"></p></div>
+            <div class="sfig"><div class="fig" id="net-fig" role="group" aria-label="Map of planned transfers between the five stores"><svg></svg><div class="tip" hidden></div></div><p class="note" id="net-note"></p>
+              <details class="tv"><summary>Show the routes as a table</summary><div class="scroll" id="net-table"></div></details></div>
+          </article>
+          <article class="step">
+            <div><span class="no">4</span><h3>Check every plan against what actually happened</h3><p id="s4"></p></div>
+            <div class="sfig"><div class="rows" id="bench-rows"></div></div>
+          </article>
+        </div>
+      </div>
     </div>
   </section>
 
-  <section class="band" id="plan">
-    <div class="wrap">
-      <div class="head"><h2 id="plan-h">Transfer plan</h2><p class="sub">What to move, from where, to where, and what each move saves. Sorted by value.</p></div>
-      <div class="tools">
-        <label class="search"><span aria-hidden="true">⌕</span><input id="pq" type="search" placeholder="Search medicine or batch" aria-label="Search the transfer plan"></label>
-        <select id="pf" aria-label="From store"></select><select id="pt" aria-label="To store"></select>
-        <button class="btn go" id="pexport" type="button">Export CSV</button><span class="count" id="pcount"></span>
+  <!-- ===== Results ===== -->
+  <section class="view" data-view="results" aria-labelledby="res-h" hidden>
+    <div class="band alt">
+      <div class="wrap">
+        <div class="head"><p class="eyebrow">Results</p><h2 id="res-h" tabindex="-1" data-focus>What each policy leaves on the shelf</h2>
+          <p class="sub">Every policy is scored on the same demand, the one that actually happened, sold first-expiry-first-out.</p></div>
+        <div class="two">
+          <div class="panel"><h3 id="pol-h"></h3><p class="sub">Waste over the next 6 months in this scenario, by policy, scored on actual demand.</p><div class="rows" id="pol-rows"></div></div>
+          <div class="panel"><h3 id="st-h"></h3><p class="sub">Waste value by store, before and after the seasonal-forecast plan.</p><div class="rows" id="st-rows"></div>
+            <div class="legend"><span><i class="key box" style="background:var(--waste);border-radius:50%"></i>No action</span><span><i class="key box" style="background:var(--plan);border-radius:50%"></i>With the plan</span></div><p class="note" id="st-note"></p></div>
+        </div>
       </div>
-      <div class="scroll"><table class="stack" id="ptable"><thead><tr><th data-k="i">Medicine</th><th>Batch</th><th>Route</th><th data-k="u" class="n">Units</th><th data-k="d">Expires</th><th data-k="v" class="n">Value saved</th></tr></thead><tbody></tbody></table></div>
-      <div class="pager"><span id="ppage"></span><div><button class="btn" id="pprev" type="button">Previous</button> <button class="btn" id="pnext" type="button">Next</button></div></div>
     </div>
   </section>
 
-  <section class="band" id="risk" style="padding-top:0">
-    <div class="wrap">
-      <div class="head"><h2 id="risk-h">Batches at risk</h2><p class="sub">The 300 batches with the most value at risk. "Covered" shows how many units the plan moves out.</p></div>
-      <div class="tools">
-        <label class="search"><span aria-hidden="true">⌕</span><input id="rq" type="search" placeholder="Search medicine, batch or store" aria-label="Search at-risk batches"></label>
-        <select id="rs" aria-label="Store"></select>
-        <select id="rm" aria-label="Plan status"><option value="">All batches</option><option value="ok">Covered by the plan</option><option value="no">Not covered</option></select>
-        <span class="count" id="rcount"></span>
+  <!-- ===== Transfer plan ===== -->
+  <section class="view" data-view="plan" aria-labelledby="plan-h" hidden>
+    <div class="band">
+      <div class="wrap">
+        <div class="head"><p class="eyebrow">Transfer plan</p><h2 id="plan-h" tabindex="-1" data-focus>Transfer plan</h2><p class="sub">What to move, from where, to where, and what each move saves. Sorted by value.</p></div>
+        <div class="tools">
+          <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="pq" type="search" placeholder="Search medicine or batch" aria-label="Search the transfer plan" autocomplete="off"><kbd>/</kbd></label>
+          <select id="pf" aria-label="From store" autocomplete="off"></select><select id="pt" aria-label="To store" autocomplete="off"></select>
+          <button class="btn go" id="pexport" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Export CSV</button><span class="count" id="pcount" aria-live="polite"></span>
+        </div>
+        <div class="chips" id="pchips"></div>
+        <div class="scroll"><table class="stack" id="ptable"><thead><tr><th><button type="button" data-k="i">Medicine</button></th><th><span>Batch</span></th><th><span>Route</span></th><th class="n"><button type="button" data-k="u">Units</button></th><th><button type="button" data-k="d">Expires</button></th><th class="n"><button type="button" data-k="v">Value saved</button></th></tr></thead><tbody></tbody></table></div>
+        <div class="pager"><span id="ppage"></span><div><button class="btn" id="pprev" type="button">Previous</button><button class="btn" id="pnext" type="button">Next</button></div></div>
       </div>
-      <div class="scroll"><table class="stack" id="rtable"><thead><tr><th data-k="i">Medicine</th><th data-k="s">Store</th><th>Batch</th><th data-k="d">Expires</th><th data-k="q" class="n">On hand</th><th data-k="w" class="n">Expected unsold</th><th data-k="p">Chance of waste</th><th data-k="v" class="n">Value at risk</th><th data-k="m">Plan</th></tr></thead><tbody></tbody></table></div>
-      <div class="pager"><span id="rpage"></span><div><button class="btn" id="rprev" type="button">Previous</button> <button class="btn" id="rnext" type="button">Next</button></div></div>
+    </div>
+  </section>
+
+  <!-- ===== At-risk batches ===== -->
+  <section class="view" data-view="risk" aria-labelledby="risk-h" hidden>
+    <div class="band">
+      <div class="wrap">
+        <div class="head"><p class="eyebrow">At-risk batches</p><h2 id="risk-h" tabindex="-1" data-focus>Batches at risk</h2><p class="sub">The 300 batches with the most value at risk. "Covered" shows how many units the plan moves out.</p></div>
+        <div class="tools">
+          <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="rq" type="search" placeholder="Search medicine, batch or store" aria-label="Search at-risk batches" autocomplete="off"><kbd>/</kbd></label>
+          <select id="rs" aria-label="Store" autocomplete="off"></select>
+          <select id="rm" aria-label="Plan status" autocomplete="off"><option value="">All batches</option><option value="ok">Covered by the plan</option><option value="no">Not covered</option></select>
+          <button class="btn go" id="rexport" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Export CSV</button><span class="count" id="rcount" aria-live="polite"></span>
+        </div>
+        <div class="chips" id="rchips"></div>
+        <div class="scroll"><table class="stack" id="rtable"><thead><tr><th><button type="button" data-k="i">Medicine and batch</button></th><th><button type="button" data-k="s">Store</button></th><th><button type="button" data-k="d">Expires</button></th><th class="n"><button type="button" data-k="q">On hand</button></th><th class="n"><button type="button" data-k="w">Expected unsold</button></th><th><button type="button" data-k="p">Chance of waste</button></th><th class="n"><button type="button" data-k="v">Value at risk</button></th><th><button type="button" data-k="m">Plan</button></th></tr></thead><tbody></tbody></table></div>
+        <div class="pager"><span id="rpage"></span><div><button class="btn" id="rprev" type="button">Previous</button><button class="btn" id="rnext" type="button">Next</button></div></div>
+      </div>
     </div>
   </section>
 </main>
 
-<footer class="band">
+<footer class="band foot">
   <div class="wrap">
-    <div><h2>About this project</h2><p id="about"></p></div>
-    <div><p>Built with Python, NumPy, pandas, SciPy (linear programming), FastAPI and pytest.</p><p style="margin-top:8px">By Shanas S · <a href="https://github.com/Shanas7">GitHub</a> · <a href="https://linkedin.com/in/shanas-s-9a304a275">LinkedIn</a></p></div>
+    <div><h2>About this project</h2><p id="about">Synthetic data only: no real hospital data is used.</p></div>
+    <div><p>Built with Python, NumPy, pandas, SciPy (linear programming), FastAPI and pytest. The page is one self-contained HTML file.</p><p style="margin-top:8px">By Shanas S · <a href="https://github.com/Shanas7/expiry-waste-optimizer">GitHub</a> · <a href="https://linkedin.com/in/shanas-s-9a304a275">LinkedIn</a></p></div>
   </div>
 </footer>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script>const D = /*__DATA__*/null;</script>
 <script>
-{
-const D = /*__DATA__*/null;
-const $ = (s) => document.querySelector(s);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* ======================================================================= app */
+(() => {
+"use strict";
+const root = document.documentElement;
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const reduceMQ = matchMedia("(prefers-reduced-motion: reduce)");
+const reduced = () => reduceMQ.matches;
+if (!reduced()) document.body.classList.add("anim");
+
+/* the opening scene (if any) covers the app; entrance animations wait for it */
+const introOver = new Promise((res) => {
+  if (!root.hasAttribute("data-intro")) return res();
+  addEventListener("intro:end", res, {once: true});
+  setTimeout(res, 9000);
+});
+
+/* ---------- theme ---------- */
+const sysDark = matchMedia("(prefers-color-scheme: dark)");
+const themeBtn = $("#theme");
+const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : sysDark.matches;
+function syncTheme() {
+  const d = isDark(), label = d ? "Switch to light theme" : "Switch to dark theme";
+  themeBtn.dataset.mode = d ? "dark" : "light"; themeBtn.setAttribute("aria-label", label); themeBtn.title = label;
+}
+function setTheme(next, x, y) {
+  const apply = () => { root.dataset.theme = next; try { localStorage.setItem("ewo-theme", next); } catch (e) {} syncTheme(); };
+  if (!document.startViewTransition || reduced()) return apply();
+  root.classList.add("vt-theme");
+  const vt = document.startViewTransition(apply);
+  vt.ready.then(() => {
+    const r = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.animate({clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`]},
+      {duration: 560, easing: "cubic-bezier(.2,.7,.2,1)", pseudoElement: "::view-transition-new(root)"});
+  }).catch(() => {});
+  vt.finished.finally(() => root.classList.remove("vt-theme"));
+}
+themeBtn.addEventListener("click", () => { const b = themeBtn.getBoundingClientRect(); setTheme(isDark() ? "light" : "dark", b.left + b.width / 2, b.top + b.height / 2); });
+sysDark.addEventListener("change", syncTheme);
+syncTheme();
+$("#replay").addEventListener("click", () => { try { sessionStorage.removeItem("ewo-intro-seen"); } catch (e) {} const u = new URL(location.href); u.searchParams.set("intro", "1"); location.href = u.toString(); });
+
+/* raise the app bar once the page scrolls */
+const appbar = $("#appbar");
+addEventListener("scroll", () => appbar.classList.toggle("raised", scrollY > 4), {passive: true});
+
+/* ---------- toast ---------- */
+let toastT = 0;
+function toast(msg) {
+  const t = $("#toast");
+  t.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+  t.append(document.createTextNode(msg));
+  t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 2800);
+}
+
+/* ---------- no data: the raw template was opened ---------- */
+if (!D) {
+  $$(".view").forEach((v) => { v.hidden = true; });
+  $("#empty-report").hidden = false; $("#tabs").hidden = true;
+  return;
+}
+
+/* ---------- formatting ---------- */
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 const num = (v) => Math.round(v).toLocaleString("en-IN");
 const inr = (v) => "₹" + num(v);
 const lakh = (v) => v >= 1e7 ? "₹" + (v / 1e7).toFixed(2) + " Cr" : v >= 1e5 ? "₹" + (v / 1e5).toFixed(1) + " L" : inr(v);
 const pct = (v, d = 1) => (v * 100).toFixed(d) + "%";
 const lk = (v) => "₹" + (v / 1e5).toFixed(1) + " L";
+const fixed = (v, d) => v.toLocaleString("en-IN", {minimumFractionDigits: d, maximumFractionDigits: d});
+/* a number that counts up the first time its view is shown; screen readers get the final value */
+const spec = {
+  pct: (v, d = 0) => ({pre: "", n: +(v * 100).toFixed(d), dec: d, suf: "%"}),
+  money: (v) => v >= 1e7 ? {pre: "₹", n: +(v / 1e7).toFixed(2), dec: 2, suf: " Cr"} : v >= 1e5 ? {pre: "₹", n: +(v / 1e5).toFixed(1), dec: 1, suf: " L"} : {pre: "₹", n: Math.round(v), dec: 0, suf: ""},
+};
+const counter = (s) => { const text = s.pre + fixed(s.n, s.dec) + s.suf;
+  return `<span class="sr-only">${text}</span><span class="num" aria-hidden="true" data-count="${s.n}" data-dec="${s.dec}" data-pre="${s.pre}" data-suf="${s.suf}">${text}</span>`; };
+
 const NAMES = {no_action: "No action", naive_plan: "Naive forecast plan", seasonal_plan: "Seasonal forecast plan", oracle_plan: "Perfect foresight"};
 const SHORT = {no_action: "No action", naive_plan: "Naive plan", seasonal_plan: "Seasonal plan", oracle_plan: "Perfect foresight"};
 const STORE = {"MAIN PHARMACY STORE": "Main store", "OP PHARMACY": "OP pharmacy", "IP PHARMACY": "IP pharmacy", "EMERGENCY PHARMACY": "Emergency", "WARD SATELLITE": "Ward satellite"};
@@ -265,11 +643,12 @@ const TINY = {"MAIN PHARMACY STORE": "Main", "OP PHARMACY": "OP", "IP PHARMACY":
 const P = Object.fromEntries(D.policies.map((p) => [p.policy, p]));
 const M = D.meta, base = P.no_action, plan = P.seasonal_plan, acc = D.accuracy;
 const bench = D.bench && Object.fromEntries(D.bench.policies.map((p) => [p.policy, p]));
-const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const asOf = Date.parse(M.as_of_iso + "T00:00:00Z");
 const dayDate = (d) => new Date(asOf + d * 864e5);
 const fmtDate = (dt) => `${String(dt.getUTCDate()).padStart(2, "0")} ${MONTHS[dt.getUTCMonth()]} ${dt.getUTCFullYear()}`;
+const tableHTML = (head, rows, numCols = []) => `<table><thead><tr>${head.map((h, i) => `<th class="${numCols.includes(i) ? "n" : ""}"><span>${esc(h)}</span></th>`).join("")}</tr></thead><tbody>`
+  + rows.map((r) => `<tr>${r.map((c, i) => `<td class="${numCols.includes(i) ? "n" : ""}">${esc(c)}</td>`).join("")}</tr>`).join("") + `</tbody></table>`;
 function niceTicks(max, count) {
   const raw = Math.max(max, 1) / count, p = 10 ** Math.floor(Math.log10(raw));
   const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw), top = Math.ceil(max / step) * step, t = [];
@@ -283,40 +662,73 @@ function spread(items, gap, lo, hi) {      // keep end labels apart; items: {y} 
   items.forEach((it) => { it.ly = Math.max(it.ly, lo); });
   return items;
 }
-function hover(box, cfg) {                 // crosshair + tooltip, mouse and keyboard
+function placeTip(box, tip, x) {
+  const w = tip.offsetWidth;
+  tip.style.left = (x + 16 + w > box.clientWidth ? Math.max(0, x - 16 - w) : x + 16) + "px";
+}
+function hover(box, cfg) {                 // crosshair + tooltip, mouse, touch and keyboard
   const svg = box.querySelector("svg"), tip = box.querySelector(".tip");
   let cur = cfg.n - 1;
   const show = (i) => {
     cur = Math.max(0, Math.min(cfg.n - 1, i));
     svg.querySelector(".hov").innerHTML = cfg.marks(cur);
-    tip.innerHTML = cfg.html(cur); tip.hidden = false;
-    const x = cfg.x(cur), w = tip.offsetWidth;
-    tip.style.left = (x + 14 + w > box.clientWidth ? Math.max(0, x - 14 - w) : x + 14) + "px";
+    tip.innerHTML = cfg.html(cur); tip.hidden = false; placeTip(box, tip, cfg.x(cur));
   };
-  const hide = () => { svg.querySelector(".hov").innerHTML = ""; tip.hidden = true; };
+  const hide = () => { const h = svg.querySelector(".hov"); if (h) h.innerHTML = ""; tip.hidden = true; };
   box.onpointermove = (e) => show(cfg.at(e.clientX - box.getBoundingClientRect().left));
+  box.onpointerdown = box.onpointermove;
   box.onpointerleave = hide; box.onblur = hide; box.onfocus = () => show(cur);
-  box.onkeydown = (e) => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); show(cur + (e.key === "ArrowRight" ? cfg.step : -cfg.step)); } };
+  box.onkeydown = (e) => {
+    const k = {ArrowLeft: -cfg.step, ArrowRight: cfg.step, Home: -1e9, End: 1e9}[e.key];
+    if (k) { e.preventDefault(); show(cur + k); } else if (e.key === "Escape") hide();
+  };
 }
-const watch = (el, fn) => { const ro = new ResizeObserver(() => fn()); ro.observe(el); return ro; };
+const tipRow = (color, label, value) => `<div><span><i style="background:${color}"></i>${esc(label)}</span><b>${esc(value)}</b></div>`;
 
-/* ---------- intro: title, figures, caption ---------- */
+/* ---------- charts: drawn on resize; the first showing of a view animates them ---------- */
+const charts = [];
+const entered = new Set();
+function chart(sel, draw) {
+  const el = $(sel), view = el.closest(".view"), c = {el, w: 0, h: 0, ok: false};
+  c.render = (animate) => {
+    const w = el.clientWidth, h = el.clientHeight;
+    if (!w || !h || (!animate && c.ok && w === c.w && h === c.h)) return;
+    c.w = w; c.h = h;
+    const mode = animate && !reduced() ? "animate" : entered.has(view.dataset.view) || reduced() ? "static" : "pre";
+    try { draw(el, w, h, mode); c.ok = true; } catch (e) { console.error(sel, e); }
+  };
+  new ResizeObserver(() => c.render(false)).observe(el);
+  charts.push(c); return c;
+}
+const revealClip = (id, W, H) => `<clipPath id="${id}"><rect class="reveal" x="0" y="-20" width="${W}" height="${H + 40}"/></clipPath>`;
+function reveal(svg, mode, dur = 1500, labelsAt = 1150) {
+  const rect = $(".reveal", svg), labs = $$(".late", svg);
+  if (mode === "pre") { if (rect) rect.style.transform = "scaleX(0)"; labs.forEach((l) => { l.style.opacity = 0; }); }
+  if (mode !== "animate") return;
+  if (rect) rect.animate([{transform: "scaleX(0)"}, {transform: "scaleX(1)"}], {duration: dur, easing: "cubic-bezier(.45,.05,.25,1)", fill: "both"});
+  labs.forEach((l, i) => l.animate([{opacity: 0, transform: "translateX(-6px)"}, {opacity: 1, transform: "none"}], {duration: 420, delay: labelsAt + i * 70, easing: "ease-out", fill: "both"}));
+}
+
+/* ---------- overview: title, figures, caption ---------- */
 const headline = bench ? bench.seasonal_plan : {reduction: plan.waste_reduction, net: plan.net_savings};
 $("#title").textContent = `Moving medicines between stores cuts expiry waste by ${Math.round(headline.reduction * 100)}%`;
 $("#figs").innerHTML = [
-  [pct(headline.reduction, 0), bench ? `less expiry waste, average of ${D.bench.seeds.length} held-out scenarios` : "less expiry waste in this scenario"],
-  [lakh(headline.net), bench ? "net saving per 6 months, held-out average" : "net saving over 6 months"],
-  [pct(acc.seasonal.wape_30d), `30-day forecast error, down from ${pct(acc.naive.wape_30d)}`],
-].map(([v, l]) => `<div><dt>${v}</dt><dd>${l}</dd></div>`).join("");
+  [spec.pct(headline.reduction, 0), bench ? `less expiry waste, average of ${D.bench.seeds.length} held-out scenarios` : "less expiry waste in this scenario"],
+  [spec.money(headline.net), bench ? "net saving per 6 months, held-out average" : "net saving over 6 months"],
+  [spec.pct(acc.seasonal.wape_30d, 1), `30-day forecast error, down from ${pct(acc.naive.wape_30d)}`],
+].map(([s, l]) => `<div><dt>${counter(s)}</dt><dd>${esc(l)}</dd></div>`).join("");
 $("#hero-cap").innerHTML = `<b>Worked example, planning day ${esc(M.as_of)}.</b> Over the next 6 months, expiry waste falls from <b>${lakh(base.waste_value)}</b> with no action to <b>${lakh(plan.waste_value)}</b> with the plan.`;
 const HC = {no_action: "var(--b-waste)", seasonal_plan: "var(--b-plan)", naive_plan: "var(--b-quiet)", oracle_plan: "var(--b-quiet-2)"};
+const ORDER = ["no_action", "naive_plan", "seasonal_plan", "oracle_plan"];
 $("#hero-legend").innerHTML = ["no_action", "seasonal_plan", "naive_plan", "oracle_plan"].map((p) => `<span><i class="key" style="background:${HC[p]}"></i>${NAMES[p]}</span>`).join("")
-  + `<span><i class="key box" style="background:color-mix(in srgb,var(--b-plan) 30%,transparent)"></i>Waste avoided</span>`;
-
-function drawHero() {
-  const box = $("#hero-fig"), svg = box.querySelector("svg"), W = box.clientWidth, H = box.clientHeight;
-  if (!W || !H) return;
-  const narrow = W < 600, C = D.curves, n = C.no_action.length;
+  + `<span><i class="key box" style="background:color-mix(in srgb,var(--b-plan) 40%,transparent)"></i>Waste avoided</span>`;
+{ // table twin: cumulative waste at each month end
+  const C = D.curves, n = C.no_action.length, rows = [];
+  for (let d = 0; d < n; d++) { const dt = dayDate(d + 1), nx = dayDate(d + 2); if (d === n - 1 || nx.getUTCMonth() !== dt.getUTCMonth()) rows.push([fmtDate(dt), ...ORDER.map((p) => lakh(C[p][d]))]); }
+  $("#hero-table").innerHTML = tableHTML(["By", ...ORDER.map((p) => NAMES[p])], rows, [1, 2, 3, 4]);
+}
+chart("#hero-fig", (box, W, H, mode) => {
+  const svg = box.querySelector("svg"), narrow = W < 600, C = D.curves, n = C.no_action.length;
   const m = {l: narrow ? 46 : 58, r: narrow ? 70 : 172, t: 12, b: 30};
   const ticks = niceTicks(C.no_action[n - 1], 4), top = ticks[ticks.length - 1];
   const x = (d) => m.l + d / n * (W - m.l - m.r), y = (v) => m.t + (1 - v / top) * (H - m.t - m.b);
@@ -324,46 +736,66 @@ function drawHero() {
     arr.forEach((v, d) => { if (v !== prev) { p.push([x(d), y(prev)], [x(d), y(v)]); prev = v; } }); p.push([x(n), y(prev)]); return p; };
   const line = (p) => "M" + p.map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join("L");
   const pa = pts(C.no_action), ps = pts(C.seasonal_plan);
-  let g = "";
+  let g = `<defs>${revealClip("hero-clip", W, H)}</defs>`;
   ticks.forEach((t) => { g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--on-line)"/>`
     + `<text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${t ? lakh(t).replace(".0 L", " L") : "₹0"}</text>`; });
   let lastLabel = -99;
   for (let d = 0; d <= n; d++) { const dt = dayDate(d); if (dt.getUTCDate() !== 1) continue;
     const xx = x(d); if (xx - lastLabel < (narrow ? 44 : 60)) continue; lastLabel = xx;
     g += `<text x="${xx}" y="${H - 8}" text-anchor="middle">${MONTHS[dt.getUTCMonth()]}${dt.getUTCMonth() === 0 ? " " + dt.getUTCFullYear() : ""}</text>`; }
-  g += `<path d="${line(pa)}L${ps.slice().reverse().map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join("L")}Z" fill="var(--b-plan)" fill-opacity=".26"/>`;
-  [["oracle_plan", 1.5], ["naive_plan", 1.5], ["no_action", 2.5], ["seasonal_plan", 3]].forEach(([p, w]) => {
-    g += `<path d="${line(pts(C[p]))}" fill="none" stroke="${HC[p]}" stroke-width="${w}" stroke-linejoin="round"/>`; });
-  const labels = spread(["no_action", "naive_plan", "seasonal_plan", "oracle_plan"].map((p) => ({p, y: y(C[p][n - 1])})), 18, m.t + 6, H - m.b);
+  g += `<g clip-path="url(#hero-clip)">`;
+  g += `<path d="${line(pa)}L${ps.slice().reverse().map((q) => q[0].toFixed(1) + "," + q[1].toFixed(1)).join("L")}Z" fill="var(--b-plan)" fill-opacity=".2"/>`;
+  [["oracle_plan", 1.5], ["naive_plan", 1.5], ["no_action", 2], ["seasonal_plan", 2.5]].forEach(([p, w]) => {
+    g += `<path d="${line(pts(C[p]))}" fill="none" stroke="${HC[p]}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`; });
+  g += `</g>`;
+  const labels = spread(ORDER.map((p) => ({p, y: y(C[p][n - 1])})), 18, m.t + 6, H - m.b);
   labels.forEach((l) => {
-    g += `<circle cx="${x(n)}" cy="${l.y}" r="4.5" fill="${HC[l.p]}" stroke="var(--field)" stroke-width="2"/>`;
+    g += `<g class="late"><circle cx="${x(n)}" cy="${l.y}" r="4.5" fill="${HC[l.p]}" stroke="var(--field)" stroke-width="2"/>`;
     if (Math.abs(l.ly - l.y) > 2) g += `<path d="M${x(n) + 6},${l.y}L${x(n) + 14},${l.ly}" stroke="var(--on-line)" fill="none"/>`;
-    g += `<text x="${x(n) + 16}" y="${l.ly + 4}" class="strong">${lakh(C[l.p][n - 1])}${narrow ? "" : ` <tspan class="soft" font-weight="400" fill="var(--on-muted)">${SHORT[l.p]}</tspan>`}</text>`;
+    g += `<text x="${x(n) + 16}" y="${l.ly + 4}" class="strong">${lakh(C[l.p][n - 1])}${narrow ? "" : ` <tspan font-weight="400" fill="var(--on-muted)">${SHORT[l.p]}</tspan>`}</text></g>`;
   });
   const dl = Math.round(n * 0.6), yA = y(C.no_action[dl]), yB = y(C.seasonal_plan[dl]);
-  if (yB - yA > 40) g += `<text x="${x(dl)}" y="${(yA + yB) / 2 + 5}" text-anchor="middle" class="strong" style="font-size:15px">${lakh(base.waste_value - plan.waste_value)} avoided</text>`;
+  if (yB - yA > 40) g += `<text class="late strong" x="${x(dl)}" y="${(yA + yB) / 2 + 5}" text-anchor="middle" style="font-size:15px">${lakh(base.waste_value - plan.waste_value)} avoided</text>`;
   svg.innerHTML = g + `<g class="hov"></g>`;
+  reveal(svg, mode, 1600, 1250);
   hover(box, {n, step: 7, x: (i) => x(i + 1), at: (px) => Math.round((px - m.l) / (W - m.l - m.r) * n) - 1,
     marks: (i) => `<line x1="${x(i + 1)}" x2="${x(i + 1)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--on-muted)"/>`
-      + ["no_action", "naive_plan", "seasonal_plan", "oracle_plan"].map((p) => `<circle cx="${x(i + 1)}" cy="${y(C[p][i])}" r="4.5" fill="${HC[p]}" stroke="var(--field)" stroke-width="2"/>`).join(""),
-    html: (i) => `<b>By ${fmtDate(dayDate(i + 1))}</b>` + ["no_action", "naive_plan", "seasonal_plan", "oracle_plan"].map((p) =>
-      `<div><span><i style="background:${HC[p]}"></i>${SHORT[p]}</span>${lakh(C[p][i])}</div>`).join("")});
-}
+      + ORDER.map((p) => `<circle cx="${x(i + 1)}" cy="${y(C[p][i])}" r="4.5" fill="${HC[p]}" stroke="var(--field)" stroke-width="2"/>`).join(""),
+    html: (i) => `<span class="t">By ${fmtDate(dayDate(i + 1))}</span>` + ORDER.map((p) => tipRow(HC[p], SHORT[p], lakh(C[p][i]))).join("")});
+});
+
+/* ---------- overview: explore cards ---------- */
+const movedValue = D.plan.reduce((a, r) => a + r.v, 0);
+const ICON = {
+  how: `<path d="M4 6h6M4 12h10M4 18h16"/><circle cx="14" cy="6" r="2"/><circle cx="18" cy="12" r="2"/>`,
+  results: `<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>`,
+  plan: `<path d="M3 7h13l-3-3M21 17H8l3 3"/>`,
+  risk: `<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>`,
+};
+$("#cards").innerHTML = [
+  ["how", "How it works", "Forecast, expiry risk, a linear program per medicine, then a replay against real demand."],
+  ["results", "Results", `${lakh(plan.net_savings)} net saving in this scenario; perfect foresight would reach ${lakh(P.oracle_plan.net_savings)}.`],
+  ["plan", "Transfer plan", `${num(D.plan.length)} transfers rescue ${lakh(movedValue)} of stock before it expires.`],
+  ["risk", "At-risk batches", `${num(D.risk_total.batches)} batches are likely to expire unsold, worth ${lakh(D.risk_total.value)}.`],
+].map(([k, t, s]) => `<a class="card-link" href="#${k}"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg></span>
+  <b>${t}</b><span>${esc(s)}</span><span class="go">Open<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg></span></a>`).join("");
 
 /* ---------- step 1: forecast example ---------- */
 const FE = D.forecast_example;
+$("#how-sub").textContent = `Four steps for ${M.items} medicines across ${M.stores.length} stores, run in ${M.seconds} seconds. Each picture below is drawn from this run.`;
 $("#s1").innerHTML = `Each store's last 28 days, shaped by the medicine's weekday pattern and last year's seasonal curve. Error on 30-day totals falls from ${pct(acc.naive.wape_30d)} to <b>${pct(acc.seasonal.wape_30d)}</b> overall, and from ${pct(acc.naive_seasonal_items.wape_30d)} to <b>${pct(acc.seasonal_seasonal_items.wape_30d)}</b> for seasonal medicines.`;
 const FC = {actual: "var(--ink)", seasonal: "var(--plan)", naive: "var(--quiet)"};
 $("#fc-legend").innerHTML = `<span><i class="key" style="background:var(--ink)"></i>Actual demand</span><span><i class="key" style="background:var(--plan)"></i>Seasonal forecast (${pct(FE.wape_seasonal, 0)} error)</span><span><i class="key" style="background:var(--quiet)"></i>Naive forecast (${pct(FE.wape_naive, 0)} error)</span>`;
-function drawFc() {
-  const box = $("#fc-fig"), svg = box.querySelector("svg"), W = box.clientWidth, H = box.clientHeight;
-  if (!W || !H) return;
-  const hn = FE.weeks_history, fn = FE.actual.length, all = FE.history.concat(FE.actual);
+$("#fc-fig").insertAdjacentHTML("afterend", `<p class="note">${esc(FE.item)}, all stores, units per week.</p>`);
+$("#fc-table").innerHTML = tableHTML(["Week of", "Actual", "Seasonal", "Naive"],
+  FE.history.concat(FE.actual).map((v, i) => { const w = i - FE.weeks_history; return [fmtDate(dayDate(w * 7)), num(v), w >= 0 ? num(FE.seasonal[w]) : "", w >= 0 ? num(FE.naive[w]) : ""]; }), [1, 2, 3]);
+chart("#fc-fig", (box, W, H, mode) => {
+  const svg = box.querySelector("svg"), hn = FE.weeks_history, fn = FE.actual.length, all = FE.history.concat(FE.actual);
   const m = {l: 44, r: 12, t: 26, b: 28};
   const ticks = niceTicks(Math.max(...all, ...FE.seasonal, ...FE.naive), 4), top = ticks[ticks.length - 1];
   const x = (w) => m.l + (w + hn + 0.5) / (hn + fn) * (W - m.l - m.r), y = (v) => m.t + (1 - v / top) * (H - m.t - m.b);
   const poly = (arr, off) => arr.map((v, i) => `${x(i + off).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
-  let g = "";
+  let g = `<defs>${revealClip("fc-clip", W, H)}</defs>`;
   ticks.forEach((t) => { g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${y(t) + 4}" text-anchor="end">${num(t)}</text>`; });
   let last = -99;
   for (let w = -hn; w < fn; w++) { const dt = dayDate(w * 7), prev = dayDate(w * 7 - 7);
@@ -372,65 +804,97 @@ function drawFc() {
   const x0 = x(-0.5);
   g += `<rect x="${x0}" y="${m.t}" width="${W - m.r - x0}" height="${H - m.t - m.b}" fill="var(--panel-2)" opacity=".55"/>`;
   g += `<line x1="${x0}" x2="${x0}" y1="${m.t - 8}" y2="${H - m.b}" stroke="var(--quiet)"/><text x="${x0 + 6}" y="${m.t - 10}">Planning day →</text>`;
-  g += `<polyline points="${poly(FE.naive, 0)}" fill="none" stroke="${FC.naive}" stroke-width="2"/>`;
-  g += `<polyline points="${poly(all, -hn)}" fill="none" stroke="${FC.actual}" stroke-width="2" stroke-linejoin="round"/>`;
-  g += `<polyline points="${poly(FE.seasonal, 0)}" fill="none" stroke="${FC.seasonal}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  g += `<g clip-path="url(#fc-clip)"><polyline points="${poly(FE.naive, 0)}" fill="none" stroke="${FC.naive}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  g += `<polyline points="${poly(all, -hn)}" fill="none" stroke="${FC.actual}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  g += `<polyline points="${poly(FE.seasonal, 0)}" fill="none" stroke="${FC.seasonal}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/></g>`;
   svg.innerHTML = g + `<g class="hov"></g>`;
+  reveal(svg, mode, 1300);
   hover(box, {n: hn + fn, step: 1, x: (i) => x(i - hn), at: (px) => Math.round((px - m.l) / (W - m.l - m.r) * (hn + fn) - 0.5),
     marks: (i) => { const w = i - hn; let s = `<line x1="${x(w)}" x2="${x(w)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--quiet)"/>`
       + `<circle cx="${x(w)}" cy="${y(all[i])}" r="4.5" fill="${FC.actual}" stroke="var(--panel)" stroke-width="2"/>`;
       if (w >= 0) s += ["seasonal", "naive"].map((k) => `<circle cx="${x(w)}" cy="${y(FE[k][w])}" r="4.5" fill="${FC[k]}" stroke="var(--panel)" stroke-width="2"/>`).join("");
       return s; },
-    html: (i) => { const w = i - hn; let s = `<b>Week of ${fmtDate(dayDate(w * 7))}</b><div><span><i style="background:${FC.actual}"></i>Actual</span>${num(all[i])}</div>`;
-      if (w >= 0) s += `<div><span><i style="background:${FC.seasonal}"></i>Seasonal</span>${num(FE.seasonal[w])}</div><div><span><i style="background:${FC.naive}"></i>Naive</span>${num(FE.naive[w])}</div>`;
+    html: (i) => { const w = i - hn; let s = `<span class="t">Week of ${fmtDate(dayDate(w * 7))}</span>` + tipRow(FC.actual, "Actual", num(all[i]));
+      if (w >= 0) s += tipRow(FC.seasonal, "Seasonal", num(FE.seasonal[w])) + tipRow(FC.naive, "Naive", num(FE.naive[w]));
       return s; }});
   box.setAttribute("aria-label", `${FE.item}: weekly demand across all stores, with naive and seasonal forecasts from the planning day`);
-}
-$("#fc-fig").insertAdjacentHTML("afterend", `<p class="note">${esc(FE.item)}, all stores, units per week.</p>`);
+});
 
 /* ---------- step 2: what will expire ---------- */
 $("#s2").innerHTML = `300 simulated futures for each medicine in each store, sold first-expiry-first-out. <b>${num(D.risk_total.batches)} batches</b> are expected to leave <b>${lakh(D.risk_total.value)}</b> of medicine on the shelf. The six biggest:`;
-$("#risk-rows").innerHTML = D.risk.slice(0, 6).map((r) => { const sold = Math.max(r.q - r.w, 0) / r.q * 100, un = Math.min(r.w, r.q) / r.q * 100;
-  return `<div class="r"><div class="lab">${esc(r.i)}<small>${esc(store(r.s))} · ${num(r.w)} of ${num(r.q)} unsold</small></div>
-    <div class="seg" title="${num(r.q - r.w)} expected to sell, ${num(r.w)} expected to expire">${sold > 0.5 ? `<span style="width:${sold}%;background:var(--quiet-2)"></span>` : ""}<span style="width:${un}%;background:var(--waste)"></span></div>
+$("#risk-rows").innerHTML = D.risk.slice(0, 6).map((r, k) => { const sold = Math.max(r.q - r.w, 0) / r.q * 100, un = Math.min(r.w, r.q) / r.q * 100;
+  return `<div class="r click" data-item="${esc(r.i)}"><button class="lab" type="button" aria-label="${esc(r.i)} at ${esc(store(r.s))}: show in the at-risk list">${esc(r.i)}<small>${esc(store(r.s))} · ${num(r.w)} of ${num(r.q)} unsold</small></button>
+    <div class="seg grow" style="--d:${k * 70}" title="${num(r.q - r.w)} expected to sell, ${num(r.w)} expected to expire">${sold > 0.5 ? `<span style="width:${sold}%;background:var(--quiet-2)"></span>` : ""}<span style="width:${un}%;background:var(--waste)"></span></div>
     <div class="val">${lakh(r.v)}</div></div>`; }).join("");
+$$("#risk-rows .r").forEach((r) => r.addEventListener("click", () => { goto("risk"); setSearch("#rq", r.dataset.item); }));
 
 /* ---------- step 3: transfer network ---------- */
 const flowsUnits = D.flows.reduce((a, f) => a + f.u, 0);
 $("#s3").innerHTML = `A linear program for each medicine moves only what a store is forecast to sell before the batch expires, and never into a store that is itself overstocked. <b>${num(plan.moves)} transfers</b> move <b>${num(flowsUnits)} units</b>.`;
-function drawNet() {
-  const box = $("#net-fig"), svg = box.querySelector("svg"), W = box.clientWidth, H = box.clientHeight;
-  if (!W || !H) return;
+const inOut = M.stores.map((s, i) => ({out: D.flows.filter((f) => f.f === i).reduce((a, f) => a + f.u, 0), inn: D.flows.filter((f) => f.t === i).reduce((a, f) => a + f.u, 0)}));
+$("#net-table").innerHTML = tableHTML(["From", "To", "Units", "Value", "Transfers"],
+  D.flows.slice().sort((a, b) => b.v - a.v).map((f) => [store(M.stores[f.f]), store(M.stores[f.t]), num(f.u), lakh(f.v), num(f.n)]), [2, 3, 4]);
+chart("#net-fig", (box, W, H, mode) => {
+  const svg = box.querySelector("svg"), tip = box.querySelector(".tip");
   const S = M.stores, stock = D.by_store.stock, maxS = Math.max(...stock, 1), F = D.flows, maxV = Math.max(...F.map((f) => f.v), 1);
   const cx = W / 2, cy = H / 2 + 4, rx = Math.max(60, W / 2 - (W < 460 ? 34 : 118)), ry = Math.max(50, H / 2 - (W < 460 ? 32 : 40));
   const ang = [180, 108, 36, -36, -108].map((a) => a * Math.PI / 180);
   const tiny = W < 460;
   const N = S.map((s, i) => ({x: cx + rx * Math.cos(ang[i]), y: cy - ry * Math.sin(ang[i]), r: (tiny ? 17 : 10) + (tiny ? 9 : 16) * Math.sqrt(stock[i] / maxS), c: Math.cos(ang[i]), s: Math.sin(ang[i])}));
-  let g = "", dots = "";
-  F.slice().sort((a, b) => a.v - b.v).forEach((f, k) => {
+  let g = "", dots = "", k = 0;
+  F.slice().sort((a, b) => a.v - b.v).forEach((f) => {
     const A = N[f.f], B = N[f.t], dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1;
-    const qx = (A.x + B.x) / 2 + dy / len * len * 0.2, qy = (A.y + B.y) / 2 - dx / len * len * 0.2;
-    const edge = (P, r, tx, ty) => { const ux = tx - P.x, uy = ty - P.y, l = Math.hypot(ux, uy) || 1; return [P.x + ux / l * r, P.y + uy / l * r]; };
+    const qx = (A.x + B.x) / 2 + dy * 0.2, qy = (A.y + B.y) / 2 - dx * 0.2;
+    const edge = (Pn, r, tx, ty) => { const ux = tx - Pn.x, uy = ty - Pn.y, l = Math.hypot(ux, uy) || 1; return [Pn.x + ux / l * r, Pn.y + uy / l * r]; };
     const w = 1.5 + 8 * Math.sqrt(f.v / maxV), [sx, sy] = edge(A, A.r + 4, qx, qy), [ex, ey] = edge(B, B.r + 6 + w, qx, qy);
     const d = `M${sx.toFixed(1)},${sy.toFixed(1)}Q${qx.toFixed(1)},${qy.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`;
-    const tx = ex - qx, ty = ey - qy, tl = Math.hypot(tx, ty) || 1, ux = tx / tl, uy = ty / tl, ah = 5 + w;
-    g += `<path d="${d}" fill="none" stroke="var(--plan)" stroke-opacity="${0.35 + 0.5 * Math.sqrt(f.v / maxV)}" stroke-width="${w.toFixed(1)}" stroke-linecap="round"><title>${esc(store(S[f.f]))} → ${esc(store(S[f.t]))}: ${num(f.u)} units, ${lakh(f.v)}, ${f.n} transfers</title></path>`;
-    g += `<path d="M${(ex + ux * ah).toFixed(1)},${(ey + uy * ah).toFixed(1)}L${(ex - uy * ah * 0.6).toFixed(1)},${(ey + ux * ah * 0.6).toFixed(1)}L${(ex + uy * ah * 0.6).toFixed(1)},${(ey - ux * ah * 0.6).toFixed(1)}Z" fill="var(--plan)" fill-opacity="${0.45 + 0.5 * Math.sqrt(f.v / maxV)}"/>`;
-    if (!reduce) { const dur = (len / 70 + 1.2).toFixed(1), cnt = 1 + Math.round(2 * f.v / maxV);
+    const tx = ex - qx, ty = ey - qy, tl = Math.hypot(tx, ty) || 1, ux = tx / tl, uy = ty / tl, ah = 5 + w, delay = 200 + (k++) * 45;
+    const ends = `data-f="${f.f}" data-t="${f.t}"`;
+    g += `<path class="edge" ${ends} pathLength="1" d="${d}" fill="none" stroke="var(--plan)" stroke-opacity="${0.35 + 0.5 * Math.sqrt(f.v / maxV)}" stroke-width="${w.toFixed(1)}" stroke-linecap="round" data-delay="${delay}"><title>${esc(store(S[f.f]))} → ${esc(store(S[f.t]))}: ${num(f.u)} units, ${lakh(f.v)}, ${f.n} transfers</title></path>`;
+    g += `<path class="arrow late" ${ends} d="M${(ex + ux * ah).toFixed(1)},${(ey + uy * ah).toFixed(1)}L${(ex - uy * ah * 0.6).toFixed(1)},${(ey + ux * ah * 0.6).toFixed(1)}L${(ex + uy * ah * 0.6).toFixed(1)},${(ey - ux * ah * 0.6).toFixed(1)}Z" fill="var(--plan)" fill-opacity="${0.45 + 0.5 * Math.sqrt(f.v / maxV)}"/>`;
+    if (!reduced()) { const dur = (len / 70 + 1.2).toFixed(1), cnt = 1 + Math.round(2 * f.v / maxV);
       for (let j = 0; j < cnt; j++) dots += `<circle r="3" fill="var(--plan)"><animateMotion dur="${dur}s" begin="-${(j * dur / cnt).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`; }
   });
   N.forEach((p, i) => {
-    g += `<circle cx="${p.x}" cy="${p.y}" r="${p.r}" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"><title>${esc(store(S[i]))}: ${lakh(stock[i])} of stock</title></circle>`;
-    if (tiny) { g += `<text x="${p.x}" y="${p.y + 4.5}" text-anchor="middle" class="strong" style="stroke:none">${TINY[S[i]] || esc(store(S[i]))}</text>`; return; }
-    const anchor = p.c < -0.3 ? "end" : p.c > 0.3 ? "start" : "middle";
-    const lx = anchor === "end" ? p.x - p.r - 8 : anchor === "start" ? p.x + p.r + 8 : p.x;
-    const ly = anchor === "middle" ? (p.s >= 0 ? p.y - p.r - 26 : p.y + p.r + 18) : p.y - 4;
-    g += `<text x="${lx}" y="${ly}" text-anchor="${anchor}" class="strong">${esc(store(S[i]))}</text><text x="${lx}" y="${ly + 17}" text-anchor="${anchor}">${lakh(stock[i])} stock</text>`;
+    const io = inOut[i];
+    g += `<g class="node" data-i="${i}" tabindex="0" role="button" aria-label="${esc(store(S[i]))}: ${lakh(stock[i])} of stock, sends ${num(io.out)} units, receives ${num(io.inn)}. Show its transfers in the plan.">`
+      + `<circle class="pop" style="--d:${80 * i};transform-box:fill-box;transform-origin:center" cx="${p.x}" cy="${p.y}" r="${p.r}" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>`;
+    if (tiny) g += `<text x="${p.x}" y="${p.y + 4.5}" text-anchor="middle" class="strong" style="stroke:none">${TINY[S[i]] || esc(store(S[i]))}</text>`;
+    else { const anchor = p.c < -0.3 ? "end" : p.c > 0.3 ? "start" : "middle";
+      const lx = anchor === "end" ? p.x - p.r - 8 : anchor === "start" ? p.x + p.r + 8 : p.x;
+      const ly = anchor === "middle" ? (p.s >= 0 ? p.y - p.r - 26 : p.y + p.r + 18) : p.y - 4;
+      g += `<text x="${lx}" y="${ly}" text-anchor="${anchor}" class="strong">${esc(store(S[i]))}</text><text x="${lx}" y="${ly + 17}" text-anchor="${anchor}">${lakh(stock[i])} stock</text>`; }
+    g += `</g>`;
   });
-  svg.innerHTML = g + dots;
-}
-if (D.flows.length) { const top = D.flows.slice().sort((a, b) => b.v - a.v)[0];
-  $("#net-note").textContent = `Circle size is stock held; line width is value moved; dots show the direction. The busiest route is ${store(M.stores[top.f])} → ${store(M.stores[top.t])}: ${num(top.u)} units worth ${lakh(top.v)}.`; }
+  svg.innerHTML = g + `<g class="dots">${dots}</g>`;
+  const edges = $$("path.edge", svg), dotsG = $(".dots", svg);
+  if (mode === "pre") { edges.forEach((e) => { e.style.strokeDasharray = 1; e.style.strokeDashoffset = 1; }); dotsG.style.opacity = 0; $$(".late", svg).forEach((h) => { h.style.opacity = 0; }); }
+  if (mode === "animate") {
+    edges.forEach((e) => { e.style.strokeDasharray = 1; e.animate([{strokeDashoffset: 1}, {strokeDashoffset: 0}], {duration: 700, delay: +e.dataset.delay, easing: "cubic-bezier(.45,.05,.25,1)", fill: "both"}); });
+    const endAt = 200 + k * 45 + 700;
+    $$(".late", svg).forEach((h) => h.animate([{opacity: 0}, {opacity: 1}], {duration: 300, delay: endAt - 200, fill: "both"}));
+    dotsG.animate([{opacity: 0}, {opacity: 1}], {duration: 500, delay: endAt, fill: "both"});
+    $$(".pop", svg).forEach((c) => c.animate([{opacity: 0, transform: "scale(.3)"}, {opacity: 1, transform: "none"}], {duration: 600, delay: +c.style.getPropertyValue("--d"), easing: "cubic-bezier(.2,.7,.2,1)", fill: "both"}));
+  }
+  /* hover or focus a store: highlight its routes; click: open its transfers */
+  const focusNode = (i) => {
+    box.classList.toggle("focus", i != null);
+    $$("path.edge,path.arrow", svg).forEach((e) => e.classList.toggle("on", i != null && (+e.dataset.f === i || +e.dataset.t === i)));
+    if (i == null) { tip.hidden = true; return; }
+    const p = N[i], io = inOut[i];
+    tip.innerHTML = `<span class="t">${esc(store(S[i]))}</span>` + tipRow("var(--ink)", "Stock held", lakh(stock[i])) + tipRow("var(--plan)", "Sends out", num(io.out) + " units") + tipRow("var(--quiet)", "Receives", num(io.inn) + " units");
+    tip.hidden = false; tip.style.top = Math.max(0, Math.min(H - tip.offsetHeight, p.y - 40)) + "px"; placeTip(box, tip, p.x + p.r - 8);
+  };
+  $$(".node", svg).forEach((nd) => {
+    const i = +nd.dataset.i, open = () => { goto("plan"); setSelect("#pf", M.stores[i]); };
+    nd.addEventListener("pointerenter", () => focusNode(i)); nd.addEventListener("pointerleave", () => focusNode(null));
+    nd.addEventListener("focus", () => focusNode(i)); nd.addEventListener("blur", () => focusNode(null));
+    nd.addEventListener("click", open);
+    nd.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+  });
+});
+if (D.flows.length) { const topF = D.flows.slice().sort((a, b) => b.v - a.v)[0];
+  $("#net-note").textContent = `Circle size is stock held; line width is value moved; dots show the direction. The busiest route is ${store(M.stores[topF.f])} → ${store(M.stores[topF.t])}: ${num(topF.u)} units worth ${lakh(topF.v)}. Select a store to see its transfers.`; }
 
 /* ---------- step 4: held-out check ---------- */
 if (bench) {
@@ -441,86 +905,330 @@ if (bench) {
   const lo = Math.max(0, Math.floor(Math.min(...allv) * 10) / 10), hi = Math.min(1, Math.ceil(Math.max(...allv) * 10) / 10);
   const X = (v) => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
   const gridT = []; for (let t = lo; t <= hi + 1e-9; t += 0.1) gridT.push(t);
-  $("#bench-rows").innerHTML = rows.map((p) => { const b = bench[p], lo = X(b.reduction - b.reduction_sd), hi = X(b.reduction + b.reduction_sd);
+  $("#bench-rows").innerHTML = rows.map((p, k) => { const b = bench[p], a0 = X(b.reduction - b.reduction_sd), a1 = X(b.reduction + b.reduction_sd);
     return `<div class="r"><div class="lab">${SHORT[p]}<small>saves ${lakh(b.net)} on average</small></div>
       <div class="track">${gridT.map((t) => `<span class="tick" style="left:${X(t)}%"></span>`).join("")}
-        <span class="wh" style="left:${lo}%;width:${hi - lo}%;background:${col[p]}"></span><span class="cap2" style="left:${lo}%;background:${col[p]}"></span><span class="cap2" style="left:${hi}%;background:${col[p]}"></span>
-        ${b.seeds.map((s) => `<span class="seed" style="left:${X(s)}%;background:${col[p]}"></span>`).join("")}
-        <span class="dot" style="left:${X(b.reduction)}%;background:${col[p]}" title="${pct(b.reduction)} ± ${(b.reduction_sd * 100).toFixed(1)}"></span></div>
+        <span class="wh grow" style="--d:${k * 120};left:${a0}%;width:${a1 - a0}%;background:${col[p]}"></span><span class="cap2" style="left:${a0}%;background:${col[p]}"></span><span class="cap2" style="left:${a1}%;background:${col[p]}"></span>
+        ${b.seeds.map((s, j) => `<span class="seed pop" style="--d:${300 + k * 120 + j * 40};left:${X(s)}%;background:${col[p]}" title="Scenario ${D.bench.seeds[j]}: ${pct(s)}"></span>`).join("")}
+        <span class="dot pop" style="--d:${500 + k * 120};left:${X(b.reduction)}%;background:${col[p]}" title="${pct(b.reduction)} ± ${(b.reduction_sd * 100).toFixed(1)}"></span></div>
       <div class="val">${pct(b.reduction)}<small>± ${(b.reduction_sd * 100).toFixed(1)}</small></div></div>`; }).join("")
     + `<div class="r"><span class="lab"></span><div class="axis">${gridT.map((t) => `<span style="left:${X(t)}%">${Math.round(t * 100)}%</span>`).join("")}</div><span></span></div>`;
 } else {
-  $("#s4").textContent = "Run `python -m ewo bench` before `demo` to add the held-out comparison here.";
+  $("#s4").innerHTML = `Run <code>python -m ewo bench</code> before <code>demo</code> to add the held-out comparison here.`;
+  $("#bench-rows").innerHTML = `<div class="empty" style="grid-column:1/-1">No held-out results in this report yet.</div>`;
 }
 
 /* ---------- results ---------- */
 $("#pol-h").textContent = `The plan saves ${lakh(plan.net_savings)} here; perfect foresight would save ${lakh(P.oracle_plan.net_savings)}`;
 const PC = {no_action: "var(--waste)", naive_plan: "var(--quiet)", seasonal_plan: "var(--plan)", oracle_plan: "var(--quiet-2)"};
-$("#pol-rows").innerHTML = D.policies.map((p) => `<div class="r"><div class="lab">${NAMES[p.policy]}<small>${p.moves ? num(p.moves) + " transfers" : "sell where it is"}</small></div>
-  <div class="bar"><span style="width:${(p.waste_value / base.waste_value * 100).toFixed(1)}%;background:${PC[p.policy]}"></span></div>
+$("#pol-rows").innerHTML = D.policies.map((p, k) => `<div class="r"><div class="lab">${NAMES[p.policy]}<small>${p.moves ? num(p.moves) + " transfers" : "sell where it is"}</small></div>
+  <div class="bar"><span class="grow" style="--d:${k * 90};width:${(p.waste_value / base.waste_value * 100).toFixed(1)}%;background:${PC[p.policy]}"></span></div>
   <div class="val">${lakh(p.waste_value)}<small>${p.policy === "no_action" ? "baseline" : "−" + pct(p.waste_reduction)}</small></div></div>`).join("");
 const BS = D.by_store, order = M.stores.map((s, i) => i).sort((a, b) => BS.before[b] - BS.before[a]), maxB = Math.max(...BS.before, 1);
 const drop = order.slice().sort((a, b) => (BS.before[b] - BS.after[b]) - (BS.before[a] - BS.after[a]))[0];
 $("#st-h").textContent = `Waste falls most at the ${store(M.stores[drop]).toLowerCase()}: ${lk(BS.before[drop])} to ${lk(BS.after[drop])}`;
-$("#st-rows").innerHTML = order.map((i) => { const a = BS.before[i] / maxB * 100, b = BS.after[i] / maxB * 100;
+$("#st-rows").innerHTML = order.map((i, k) => { const a = BS.before[i] / maxB * 100, b = BS.after[i] / maxB * 100;
   return `<div class="r"><div class="lab">${esc(store(M.stores[i]))}</div>
-    <div class="track"><span class="rule"></span><span class="link" style="left:${Math.min(a, b)}%;width:${Math.abs(a - b)}%"></span>
-      <span class="dot" style="left:${a}%;background:var(--waste)" title="No action ${lakh(BS.before[i])}"></span><span class="dot" style="left:${b}%;background:var(--plan)" title="With the plan ${lakh(BS.after[i])}"></span></div>
+    <div class="track"><span class="rule"></span><span class="link pop" style="--d:${k * 80 + 200};left:${Math.min(a, b)}%;width:${Math.abs(a - b)}%"></span>
+      <span class="dot pop" style="--d:${k * 80};left:${a}%;background:var(--waste)" title="No action ${lakh(BS.before[i])}"></span><span class="dot pop" style="--d:${k * 80 + 300};left:${b}%;background:var(--plan)" title="With the plan ${lakh(BS.after[i])}"></span></div>
     <div class="val">${lk(BS.before[i])} → ${lk(BS.after[i])}</div></div>`; }).join("");
 const flat = order.filter((i) => BS.before[i] > 1e5).map((i) => [i, (BS.before[i] - BS.after[i]) / BS.before[i]]).sort((a, b) => a[1] - b[1])[0];
 if (flat && flat[1] < 0.2) { const stuck = D.risk.find((r) => r.s === M.stores[flat[0]] && r.m === 0);
   if (stuck) $("#st-note").textContent = `${store(M.stores[flat[0]])} barely changes: its biggest risk, ${stuck.i} (${lakh(stuck.v)} expected unsold, expiring ${stuck.e}), has no store that can sell it in time, so the plan leaves it.`; }
 
 /* ---------- tables ---------- */
+const EMPTY_IC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 11h5"/></svg>`;
+const X_IC = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
 function table(cfg) {
-  const st = {q: "", sort: cfg.sort, dir: -1, page: 0, f: {}}, PAGE = 12, body = cfg.table.querySelector("tbody");
-  const ths = cfg.table.querySelectorAll("th[data-k]");
-  ths.forEach((th) => th.onclick = () => { const k = th.dataset.k; st.dir = st.sort === k ? -st.dir : (["i", "s", "d"].includes(k) ? 1 : -1); st.sort = k; draw(); });
-  cfg.q.oninput = (e) => { st.q = e.target.value.toLowerCase(); st.page = 0; draw(); };
-  cfg.filters.forEach(([el, key, fn]) => el.onchange = (e) => { st.f[key] = [e.target.value, fn]; st.page = 0; draw(); });
-  cfg.prev.onclick = () => { st.page--; draw(); }; cfg.next.onclick = () => { st.page++; draw(); };
-  const rows = () => cfg.data.filter((r) => (!st.q || cfg.text(r).toLowerCase().includes(st.q)) && Object.values(st.f).every(([v, fn]) => !v || fn(r, v)))
+  const st = {q: "", sort: cfg.sort, dir: -1, page: 0}, PAGE = 12, body = cfg.table.querySelector("tbody");
+  const btns = $$("th button[data-k]", cfg.table), cols = cfg.table.querySelectorAll("thead th").length;
+  btns.forEach((b) => b.addEventListener("click", () => { const k = b.dataset.k; st.dir = st.sort === k ? -st.dir : (["i", "s", "d"].includes(k) ? 1 : -1); st.sort = k; draw(true); }));
+  cfg.q.addEventListener("input", (e) => { st.q = e.target.value.trim().toLowerCase(); st.page = 0; draw(true); });
+  cfg.filters.forEach(([el]) => el.addEventListener("change", () => { st.page = 0; draw(true); }));
+  cfg.prev.addEventListener("click", () => { st.page--; draw(true); }); cfg.next.addEventListener("click", () => { st.page++; draw(true); });
+  const clear = () => { cfg.q.value = ""; st.q = ""; cfg.filters.forEach(([el]) => { el.value = ""; }); st.page = 0; draw(true); };
+  const rows = () => cfg.data.filter((r) => (!st.q || cfg.text(r).toLowerCase().includes(st.q)) && cfg.filters.every(([el, fn]) => !el.value || fn(r, el.value)))
     .sort((a, b) => (a[st.sort] > b[st.sort] ? 1 : a[st.sort] < b[st.sort] ? -1 : 0) * st.dir);
-  function draw() {
+  function draw(fresh) {
     const list = rows(), pages = Math.max(1, Math.ceil(list.length / PAGE));
     st.page = Math.min(Math.max(0, st.page), pages - 1);
-    ths.forEach((th) => th.classList.toggle("asc", th.dataset.k === st.sort && st.dir > 0));
-    ths.forEach((th) => th.classList.toggle("desc", th.dataset.k === st.sort && st.dir < 0));
+    btns.forEach((b) => { const th = b.parentElement; if (b.dataset.k === st.sort) th.setAttribute("aria-sort", st.dir > 0 ? "ascending" : "descending"); else th.removeAttribute("aria-sort"); });
     const slice = list.slice(st.page * PAGE, st.page * PAGE + PAGE);
-    body.innerHTML = slice.length ? slice.map(cfg.row).join("") : `<tr><td colspan="9" class="empty">Nothing matches these filters.</td></tr>`;
+    body.classList.remove("fresh"); if (fresh) { void body.offsetWidth; body.classList.add("fresh"); }
+    body.innerHTML = slice.length ? slice.map((r, i) => cfg.row(r).replace("<tr", `<tr style="--i:${i}"`)).join("")
+      : `<tr><td colspan="${cols}" class="empty-cell"><div class="empty">${EMPTY_IC}<b>${esc(cfg.none)}</b>Try another search, or clear the filters.<br><button class="btn" type="button" data-clear>Clear filters</button></div></td></tr>`;
+    const clr = $("[data-clear]", body); if (clr) clr.addEventListener("click", clear);
     cfg.count.textContent = `${num(list.length)} of ${num(cfg.data.length)}`;
-    cfg.pageEl.textContent = `Page ${st.page + 1} of ${pages}`;
+    cfg.pageEl.textContent = list.length ? `Showing ${num(st.page * PAGE + 1)}–${num(st.page * PAGE + slice.length)} · page ${st.page + 1} of ${pages}` : "";
     cfg.prev.disabled = st.page === 0; cfg.next.disabled = st.page >= pages - 1;
+    const chips = [];
+    if (st.q) chips.push([`Search: “${cfg.q.value.trim()}”`, () => { cfg.q.value = ""; st.q = ""; }]);
+    cfg.filters.forEach(([el]) => { if (el.value) chips.push([el.options[el.selectedIndex].text, () => { el.value = ""; }]); });
+    cfg.chips.innerHTML = chips.map(([t], i) => `<button class="fchip" type="button" data-i="${i}" aria-label="Remove filter ${esc(t)}">${esc(t)}${X_IC}</button>`).join("");
+    $$(".fchip", cfg.chips).forEach((b) => b.addEventListener("click", () => { chips[+b.dataset.i][1](); st.page = 0; draw(true); }));
     return list;
   }
-  draw(); return draw;
+  draw(false); return draw;
 }
 const opts = (label) => `<option value="">${label}</option>` + M.stores.map((s) => `<option value="${esc(s)}">${esc(store(s))}</option>`).join("");
 $("#pf").innerHTML = opts("From any store"); $("#pt").innerHTML = opts("To any store"); $("#rs").innerHTML = opts("All stores");
-const movedValue = D.plan.reduce((a, r) => a + r.v, 0);
 $("#plan-h").textContent = `${num(D.plan.length)} transfers rescue ${lakh(movedValue)} of stock before it expires`;
-const planRows = table({data: D.plan, sort: "v", table: $("#ptable"), q: $("#pq"), count: $("#pcount"), pageEl: $("#ppage"), prev: $("#pprev"), next: $("#pnext"),
-  text: (r) => r.i + " " + r.b, filters: [[$("#pf"), "f", (r, v) => r.f === v], [$("#pt"), "t", (r, v) => r.t === v]],
-  row: (r) => `<tr><td class="item" data-l="Medicine">${esc(r.i)}</td><td data-l="Batch">${esc(r.b)}</td><td class="route" data-l="Route"><span>${esc(store(r.f))}<i>→</i>${esc(store(r.t))}</span></td>
+const planRows = table({data: D.plan, sort: "v", table: $("#ptable"), q: $("#pq"), count: $("#pcount"), pageEl: $("#ppage"), prev: $("#pprev"), next: $("#pnext"), chips: $("#pchips"),
+  none: "No transfers match these filters.", text: (r) => r.i + " " + r.b, filters: [[$("#pf"), (r, v) => r.f === v], [$("#pt"), (r, v) => r.t === v]],
+  row: (r) => `<tr><td class="item" data-l="Medicine">${esc(r.i)}</td><td data-l="Batch">${esc(r.b)}</td><td class="route" data-l="Route"><span>${esc(store(r.f))}<i aria-label="to">→</i>${esc(store(r.t))}</span></td>
     <td class="n" data-l="Units">${num(r.u)}</td><td data-l="Expires">${esc(r.e)}</td><td class="n" data-l="Value saved"><b>${inr(r.v)}</b></td></tr>`});
 $("#risk-h").textContent = `${num(D.risk_total.batches)} batches are likely to expire unsold, worth ${lakh(D.risk_total.value)}`;
-table({data: D.risk, sort: "v", table: $("#rtable"), q: $("#rq"), count: $("#rcount"), pageEl: $("#rpage"), prev: $("#rprev"), next: $("#rnext"),
-  text: (r) => r.i + " " + r.b + " " + store(r.s), filters: [[$("#rs"), "s", (r, v) => r.s === v], [$("#rm"), "m", (r, v) => (v === "ok") === (r.m > 0)]],
-  row: (r) => `<tr><td class="item" data-l="Medicine">${esc(r.i)}</td><td data-l="Store">${esc(store(r.s))}</td><td data-l="Batch">${esc(r.b)}</td><td data-l="Expires">${esc(r.e)}</td>
+const riskRows = table({data: D.risk, sort: "v", table: $("#rtable"), q: $("#rq"), count: $("#rcount"), pageEl: $("#rpage"), prev: $("#rprev"), next: $("#rnext"), chips: $("#rchips"),
+  none: "No batches match these filters.", text: (r) => r.i + " " + r.b + " " + store(r.s), filters: [[$("#rs"), (r, v) => r.s === v], [$("#rm"), (r, v) => (v === "ok") === (r.m > 0)]],
+  row: (r) => `<tr><td class="item" data-l="Medicine"><span>${esc(r.i)}<small>Batch ${esc(r.b)}</small></span></td><td class="nw" data-l="Store">${esc(store(r.s))}</td><td class="nw" data-l="Expires">${esc(r.e)}</td>
     <td class="n" data-l="On hand">${num(r.q)}</td><td class="n" data-l="Expected unsold">${num(r.w)}</td>
     <td data-l="Chance of waste"><span class="prob"><span class="t"><span style="width:${r.p * 100}%"></span></span>${Math.round(r.p * 100)}%</span></td>
     <td class="n" data-l="Value at risk"><b>${inr(r.v)}</b></td><td data-l="Plan">${r.m ? `<span class="chip ok">${num(r.m)} covered</span>` : `<span class="chip no">Not covered</span>`}</td></tr>`});
-$("#pexport").onclick = () => {
-  const list = planRows(), cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
-  const csv = ["Medicine,Batch,From,To,Units,Expires,Unit cost,Value saved", ...list.map((r) => [r.i, r.b, r.f, r.t, r.u, r.e, r.c, r.v.toFixed(2)].map(cell).join(","))].join("\r\n");
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], {type: "text/csv"}));
-  a.download = "transfer_plan_filtered.csv"; a.click(); URL.revokeObjectURL(a.href);
-};
+function download(name, header, rows) {
+  const cell = (v) => `"${String(v).replace(/"/g, '""')}"`;
+  const csv = [header.join(","), ...rows.map((r) => r.map(cell).join(","))].join("\r\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], {type: "text/csv"}));
+  a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(`Exported ${num(rows.length)} rows to ${name}`);
+}
+$("#pexport").addEventListener("click", () => download("transfer_plan_filtered.csv", ["Medicine", "Batch", "From", "To", "Units", "Expires", "Unit cost", "Value saved"],
+  planRows().map((r) => [r.i, r.b, r.f, r.t, r.u, r.e, r.c, r.v.toFixed(2)])));
+$("#rexport").addEventListener("click", () => download("at_risk_batches_filtered.csv", ["Medicine", "Store", "Batch", "Expires", "On hand", "Expected unsold", "Chance of waste", "Value at risk", "Units covered by plan"],
+  riskRows().map((r) => [r.i, r.s, r.b, r.e, r.q, r.w, r.p, r.v.toFixed(2), r.m])));
+function setSearch(sel, text) { const el = $(sel); el.value = text; el.dispatchEvent(new Event("input")); }
+function setSelect(sel, value) { const el = $(sel); el.value = value; el.dispatchEvent(new Event("change")); }
 $("#about").textContent = `Synthetic data: ${M.items} medicines, ${M.stores.length} stores, ${num(M.batches)} batches and ${M.horizon} days of demand generated by the project, so no real hospital data is used. This page was generated in ${M.seconds}s; the transfer plan and at-risk batches are also saved as CSV files.`;
 
-const charts = [["#hero-fig", drawHero], ["#fc-fig", drawFc], ["#net-fig", drawNet]];
-const observers = charts.map(([sel, fn]) => { try { fn(); } catch (e) { console.error(sel, e); } return watch($(sel), () => { try { fn(); } catch (e) { console.error(sel, e); } }); });
+/* ---------- views: hash routing with a cross-fade ---------- */
+const VIEWS = ["overview", "how", "results", "plan", "risk"];
+const VT = {overview: "Overview", how: "How it works", results: "Results", plan: "Transfer plan", risk: "At-risk batches"};
+const viewEls = Object.fromEntries($$(".view").map((v) => [v.dataset.view, v]));
+const tabs = $$("#tabs a[data-view]"), ink = $("#tabs .ink");
+let active = null;
+function moveInk(animate) {
+  const a = tabs.find((t) => t.dataset.view === active); if (!a) return;
+  ink.style.transition = animate && !reduced() ? "" : "none";
+  ink.style.width = Math.max(0, a.offsetWidth - 24) + "px"; ink.style.transform = `translateX(${a.offsetLeft + 12}px)`;
 }
+function armCounts(v) { if (reduced()) return;
+  $$("[data-count]", v).forEach((el) => { if (el.dataset.armed) return; el.dataset.armed = 1; el.style.minWidth = el.offsetWidth + "px"; el.textContent = el.dataset.pre + fixed(0, +el.dataset.dec) + el.dataset.suf; }); }
+function runCounts(v) {
+  $$("[data-count]", v).forEach((el) => {
+    const to = +el.dataset.count, dec = +el.dataset.dec, pre = el.dataset.pre, suf = el.dataset.suf, fmt = (n) => pre + fixed(n, dec) + suf;
+    if (reduced() || !el.dataset.armed) { el.textContent = fmt(to); return; }
+    const t0 = performance.now(), dur = 1300;
+    const tick = (now) => { const p = Math.min(1, (now - t0) / dur), e = 1 - (1 - p) ** 4; el.textContent = fmt(to * e); if (p < 1) requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  });
+}
+function enter(name) {
+  if (entered.has(name)) return;
+  const v = viewEls[name];
+  entered.add(name); v.classList.add("in");
+  runCounts(v);
+  charts.filter((c) => v.contains(c.el)).forEach((c) => c.render(true));
+}
+function show(name, user) {
+  if (!viewEls[name]) name = "overview";
+  if (name === active) return;
+  const swap = () => {
+    for (const [k, el] of Object.entries(viewEls)) el.hidden = k !== name;
+    tabs.forEach((t) => { if (t.dataset.view === name) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current"); });
+    active = name; moveInk(user);
+    document.title = name === "overview" ? "Expiry Waste Optimizer" : `${VT[name]} · Expiry Waste Optimizer`;
+    if (user) scrollTo({top: 0, behavior: "instant"});
+    armCounts(viewEls[name]);
+    charts.forEach((c) => c.render(false));
+  };
+  const after = () => {
+    const a = tabs.find((t) => t.dataset.view === name); if (a && user) a.scrollIntoView({block: "nearest", inline: "nearest"});
+    if (user) { const h = $("[data-focus]", viewEls[name]); if (h) h.focus({preventScroll: true}); }
+    introOver.then(() => enter(name));
+  };
+  if (user && document.startViewTransition && !reduced()) {
+    root.classList.add("vt-view");
+    const vt = document.startViewTransition(swap);
+    vt.ready.catch(() => {});   // a newer transition may skip this one
+    vt.updateCallbackDone.then(after, after);
+    vt.finished.finally(() => root.classList.remove("vt-view"));
+  } else {
+    swap();
+    if (user && !reduced()) { const v = viewEls[name]; v.classList.remove("view-in"); void v.offsetWidth; v.classList.add("view-in"); }
+    after();
+  }
+}
+function goto(name) { if (location.hash !== "#" + name) location.hash = name; else show(name, true); }
+const fromHash = () => { const h = decodeURIComponent(location.hash.slice(1)); return VIEWS.includes(h) ? h : null; };
+addEventListener("hashchange", () => { const v = fromHash(); if (v) show(v, true); });
+addEventListener("resize", () => moveInk(false));
+show(fromHash() || "overview", false);
+document.fonts && document.fonts.ready.then(() => moveInk(false));
+
+/* "/" jumps to the search box of the open table */
+addEventListener("keydown", (e) => {
+  if (e.key !== "/" || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName)) return;
+  const s = $(".search input", viewEls[active]); if (s) { e.preventDefault(); s.focus(); }
+});
+})();
+</script>
+<script>
+/* ======================================================================= opening scene
+   Medicine boxes ride a six-month timeline toward their expiry date. Most are moved in time to a store
+   that will sell them (green); the rest expire on the shelf (red). Box counts follow this run's waste by
+   store, routes follow the planned transfer flows, and the share saved is the headline result.
+   Skip with the button or Esc. If anything here fails, the scene removes itself and the app is untouched. */
+(() => {
+"use strict";
+const root = document.documentElement, el = document.getElementById("intro");
+if (!el) return;
+const mode = root.getAttribute("data-intro");
+if (!mode) { el.remove(); return; }
+let ended = false, backstop = 0, raf = 0;
+function end(instant) {
+  if (ended) return; ended = true;
+  clearTimeout(backstop); cancelAnimationFrame(raf); removeEventListener("keydown", onKey, true);
+  try { sessionStorage.setItem("ewo-intro-seen", "1"); } catch (e) {}
+  const u = new URL(location.href);
+  if (u.searchParams.has("intro")) { u.searchParams.delete("intro"); try { history.replaceState(history.state, "", u); } catch (e) {} }
+  let gone = false;
+  const finish = () => { if (gone) return; gone = true; el.remove(); root.removeAttribute("data-intro"); document.body.style.overflow = ""; };
+  dispatchEvent(new Event("intro:end"));
+  if (instant || !el.animate) return finish();
+  el.getAnimations({subtree: true}).forEach((a) => { try { a.pause(); } catch (e) {} });
+  /* the scene's text leaves first, then the backdrop lifts, so its headline never sits on top of the report's */
+  [...el.children].forEach((n) => n.animate([{opacity: getComputedStyle(n).opacity}, {opacity: 0}], {duration: 160, easing: "linear", fill: "forwards"}));
+  el.animate([{opacity: 1}, {opacity: 0}], {duration: 360, delay: 170, easing: "ease-out", fill: "forwards"}).finished.then(finish, finish);
+  setTimeout(finish, 1000);
+}
+function onKey(e) { if (e.key === "Escape") { e.preventDefault(); end(); } }
+try {
+  if (typeof D === "undefined" || !D || performance.now() > 2200) { end(true); return; }
+  addEventListener("keydown", onKey, true);
+  el.querySelector(".intro-skip").addEventListener("click", () => end());
+  el.classList.add("running");
+  document.body.style.overflow = "hidden";
+  try { sessionStorage.setItem("ewo-intro-seen", "1"); } catch (e) {}
+
+  const bench = D.bench && D.bench.policies.find((p) => p.policy === "seasonal_plan");
+  const plan = D.policies.find((p) => p.policy === "seasonal_plan");
+  const cut = Math.round((bench ? bench.reduction : plan.waste_reduction) * 100);
+  const hEl = document.getElementById("i-h");
+  hEl.innerHTML = `Moving medicines between stores cuts expiry waste by <b>${cut}%</b>`;
+  document.getElementById("i-sub").textContent = `${D.meta.items} medicines · ${D.meta.stores.length} hospital stores · a ${D.meta.horizon}-day horizon · synthetic data`;
+  document.getElementById("i-horizon").textContent = D.meta.horizon;
+
+  if (mode === "fade" || !el.animate) { backstop = setTimeout(() => end(), 1100); return; }
+
+  const TOTAL = 3950, MOVE0 = 600, MOVE1 = 2800;
+  const anims = [];
+  const play = (node, frames) => {
+    const fr = frames.slice().sort((a, b) => a.t - b.t);
+    const k = fr.map(({t, ease, ...p}) => ({...p, offset: Math.min(1, Math.max(0, t / TOTAL)), easing: ease || "linear"}));
+    if (k[0].offset > 0) { const {offset, easing, ...p} = k[0]; k.unshift({...p, offset: 0}); }
+    if (k[k.length - 1].offset < 1) { const {offset, easing, ...p} = k[k.length - 1]; k.push({...p, offset: 1}); }
+    const a = node.animate(k, {duration: TOTAL, fill: "both"}); anims.push(a); return a;
+  };
+
+  /* layout from the real stage size */
+  const lanesEl = document.getElementById("i-lanes");
+  const W = lanesEl.clientWidth, H = lanesEl.clientHeight, narrow = W < 560;
+  const S = D.meta.stores, NAME = narrow ? ["Main", "OP", "IP", "ER", "Ward"] : ["Main store", "OP pharmacy", "IP pharmacy", "Emergency", "Ward satellite"];
+  const x0 = narrow ? 52 : 124, xExp = W - (narrow ? 22 : 64), span = xExp - x0, v = span / (MOVE1 - MOVE0 - 80);
+  const laneY = (i) => (i + 0.5) * H / S.length;
+  let rnd = 7; const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;   // same scene on every visit
+
+  let html = `<svg class="trails" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"></svg>`;
+  S.forEach((s, i) => { html += `<div class="lane-lab" style="top:${laneY(i)}px">${NAME[i] || s}</div><div class="lane-rule" style="left:${x0}px;width:${span}px;top:${laneY(i)}px"></div>`; });
+  html += `<div class="exp" style="left:${xExp}px"><span class="exp-lab">Expiry</span></div>`;
+  lanesEl.innerHTML = html;
+  const trails = lanesEl.querySelector(".trails");
+  lanesEl.querySelectorAll(".lane-rule").forEach((r, i) => play(r, [{t: i * 60, transform: "scaleX(0)", ease: "cubic-bezier(.2,.7,.2,1)"}, {t: 520 + i * 60, transform: "scaleX(1)"}]));
+  lanesEl.querySelectorAll(".lane-lab").forEach((r, i) => play(r, [{t: 80 + i * 60, opacity: 0}, {t: 480 + i * 60, opacity: 1}]));
+  play(lanesEl.querySelector(".exp"), [{t: 250, transform: "scaleY(0)", opacity: 0, ease: "cubic-bezier(.2,.7,.2,1)"}, {t: 700, transform: "scaleY(1)", opacity: 1}]);
+
+  /* boxes per store follow the no-action waste; saved boxes leave on the planned routes */
+  const total = narrow ? 14 : 20, before = D.by_store.before.map((x) => Math.sqrt(Math.max(x, 0))), bsum = before.reduce((a, b) => a + b, 0) || 1;
+  const counts = before.map((b) => Math.max(2, Math.min(narrow ? 4 : 6, Math.round(b / bsum * total))));
+  const boxes = [];
+  counts.forEach((n, lane) => {
+    const room = span * 0.58, step = room / n;
+    for (let j = 0; j < n; j++) boxes.push({lane, xs: x0 + 22 + j * step + rand() * step * 0.45});
+  });
+  const nSave = Math.round(boxes.length * cut / 100);
+  const outV = S.map((s, i) => D.flows.filter((f) => f.f === i).reduce((a, f) => a + f.v, 0)), outSum = outV.reduce((a, b) => a + b, 0) || 1;
+  const quota = counts.map((n, i) => Math.min(n - (n > 2 ? 1 : 0), Math.round(nSave * outV[i] / outSum)));
+  let left = nSave - quota.reduce((a, b) => a + b, 0);
+  for (const i of outV.map((v2, i) => i).sort((a, b) => outV[b] - outV[a])) {
+    while (left > 0 && quota[i] < counts[i]) { quota[i]++; left--; }
+    while (left < 0 && quota[i] > 0) { quota[i]--; left++; }
+  }
+  S.forEach((s, lane) => {      // the boxes nearest expiry are moved first; the furthest wait and run out of time
+    const mine = boxes.filter((b) => b.lane === lane).sort((a, b) => b.xs - a.xs);
+    const flows = D.flows.filter((f) => f.f === lane && f.t !== lane);
+    const fsum = flows.reduce((a, f) => a + f.v, 0) || 1;
+    mine.slice(0, quota[lane]).forEach((b) => {
+      let r = rand() * fsum, to = flows.length ? flows[flows.length - 1].t : (lane + 1) % S.length;
+      for (const f of flows) { r -= f.v; if (r <= 0) { to = f.t; break; } }
+      b.save = true; b.to = to;
+    });
+  });
+  const T = (x, y, s = 1) => `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${s})`;
+  const ICON_OK = `<svg viewBox="0 0 24 24" fill="none" stroke="#0a2a20" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`;
+  const landings = [];
+  boxes.forEach((b, idx) => {
+    const node = document.createElement("div"); node.className = "ibox"; node.innerHTML = `<i class="cr"></i>${ICON_OK}`;
+    lanesEl.append(node);
+    const y = laneY(b.lane), a = 260 + idx * 18, xAt = (t) => b.xs + v * Math.max(0, t - MOVE0);
+    const reach = MOVE0 + (xExp - b.xs) / v;
+    if (b.save) {
+      const ts = Math.max(900, Math.min(reach - 420, 1050 + rand() * 950)), x1 = xAt(ts), y2 = laneY(b.to), x2 = Math.min(xAt(ts + 520), xExp - 60);
+      const k = (x2 - x1) * 0.55;    // an S-shaped lane change: leaves and arrives level
+      const B = (s) => { const u = 1 - s; return [u * u * u * x1 + 3 * u * u * s * (x1 + k) + 3 * u * s * s * (x2 - k) + s * s * s * x2, (u * u * u + 3 * u * u * s) * y + (3 * u * s * s + s * s * s) * y2]; };
+      const arc = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9].map((s) => { const [px, py] = B(s); return {t: ts + s * 520, transform: T(px, py, 1 + 0.12 * Math.sin(Math.PI * s))}; });
+      play(node, [{t: 0, opacity: 0, transform: T(b.xs, y, 0.6)}, {t: a, opacity: 0, transform: T(b.xs, y, 0.6), ease: "cubic-bezier(.2,.7,.2,1)"},
+        {t: a + 280, opacity: 1, transform: T(b.xs, y)}, {t: Math.max(a + 281, MOVE0), transform: T(b.xs, y)}, {t: ts, transform: T(x1, y)}, ...arc,
+        {t: ts + 520, transform: T(x2, y2)}, {t: ts + 760, opacity: 1, transform: T(x2 + 10, y2, 1.14), ease: "ease-in"}, {t: ts + 1040, opacity: 0, transform: T(x2 + 16, y2, 0.5)}]);
+      play(node, [{t: ts + 140, backgroundColor: "#d5e5de"}, {t: ts + 420, backgroundColor: "#00a888"}]);
+      play(node.querySelector(".cr"), [{t: ts + 380, opacity: 1}, {t: ts + 500, opacity: 0}]);
+      play(node.querySelector("svg"), [{t: ts + 420, opacity: 0}, {t: ts + 560, opacity: 1}]);
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", `M${x1},${y}C${x1 + k},${y} ${x2 - k},${y2} ${x2},${y2}`); p.setAttribute("pathLength", "1");
+      p.setAttribute("fill", "none"); p.setAttribute("stroke", "#00a888"); p.setAttribute("stroke-width", "1.5"); p.setAttribute("stroke-dasharray", "1"); p.setAttribute("stroke-linecap", "round");
+      trails.append(p);
+      play(p, [{t: ts, strokeDashoffset: 1, opacity: 0.6}, {t: ts + 520, strokeDashoffset: 0, opacity: 0.6}, {t: ts + 1000, strokeDashoffset: 0, opacity: 0}]);
+      landings.push(ts + 520);
+    } else {
+      play(node, [{t: 0, opacity: 0, transform: T(b.xs, y, 0.6)}, {t: a, opacity: 0, transform: T(b.xs, y, 0.6), ease: "cubic-bezier(.2,.7,.2,1)"},
+        {t: a + 280, opacity: 1, transform: T(b.xs, y)}, {t: Math.max(a + 281, MOVE0), transform: T(b.xs, y)}, {t: reach, opacity: 1, transform: T(xExp, y), ease: "ease-in"},
+        {t: reach + 300, opacity: 0, transform: T(xExp + 8, y + 16, 0.85)}]);
+      play(node, [{t: reach - 520, backgroundColor: "#d5e5de"}, {t: reach - 120, backgroundColor: "#eb6263"}]);
+    }
+  });
+  landings.sort((a, b) => a - b);
+
+  /* the scene steps back and the headline takes over */
+  const stage = el.querySelector(".intro-stage"), title = el.querySelector(".intro-title");
+  play(stage, [{t: 2950, opacity: 1, transform: "translateY(0) scale(1)", ease: "cubic-bezier(.4,0,.2,1)"}, {t: 3350, opacity: 0, transform: "translateY(-10px) scale(.98)"}]);
+  play(title, [{t: 3050, opacity: 0, transform: "translateY(14px)", ease: "cubic-bezier(.2,.7,.2,1)"}, {t: 3600, opacity: 1, transform: "translateY(0)"}]);
+  const master = play(el.querySelector(".intro-bar span"), [{t: 0, transform: "scaleX(0)"}, {t: TOTAL, transform: "scaleX(1)"}]);
+
+  /* day counter and waste-cut tally follow the scene clock, so they stay in step when it is paused */
+  const dayEl = document.getElementById("i-day"), cutEl = document.getElementById("i-cut");
+  const tick = () => {
+    const t = +master.currentTime || 0;
+    dayEl.textContent = "Day " + Math.round(Math.max(0, Math.min(1, (t - MOVE0) / (MOVE1 - MOVE0))) * D.meta.horizon);
+    const landed = landings.filter((x) => x <= t).length;
+    cutEl.textContent = (landed >= landings.length ? cut : Math.round(cut * landed / Math.max(1, landings.length))) + "%";
+    if (!ended) raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  master.finished.then(() => end(), () => {});
+  backstop = setTimeout(() => end(), TOTAL + 2500);
+} catch (err) {
+  console.error("opening scene", err);
+  end(true);
+}
+})();
 </script>
 </body>
 </html>

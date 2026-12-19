@@ -7,11 +7,18 @@ save the most money. Each plan is then scored against the demand that *actually*
 
 **Pipeline:** forecast → expiry risk (Monte Carlo + FEFO) → transfer plan (linear programming) → day-by-day simulation → dashboard and REST API.
 
-![Report intro: "Moving medicines between stores cuts expiry waste by 62%", key figures, and six months of cumulative waste with no action versus the plan](docs/intro.png)
+![Opening scene: medicine boxes move along five store lanes toward their expiry date. Boxes the plan moves to a store that sells them in time turn green, the rest turn red at expiry, a waste-cut counter climbs to 62%, and the headline appears](docs/opening-scene.gif)
 
-The report (`output/report.html`, one self-contained file) opens with the finding and the worked example above. A "How it works" section follows, with one chart per step, all drawn from the run: a forecast against actual demand, the batches most likely to expire, a map of the planned transfers between stores, and the held-out check.
+The report (`output/report.html`, one self-contained file) opens with a short scene of the plan at work, then the finding and a worked example:
 
-![How it works: forecast vs actual, batches at risk, transfer network between the five stores, and held-out results](docs/how-it-works.png)
+![Report overview: "Moving medicines between stores cuts expiry waste by 62%", key figures, and six months of cumulative waste with no action versus the plan](docs/overview.png)
+
+"How it works" has one chart per step, all drawn from the run: a forecast against actual demand, the batches most likely to expire, a map of the planned transfers between stores, and the held-out check.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/how-it-works-dark.png">
+  <img alt="How it works: forecast vs actual, batches at risk, transfer network between the five stores, and held-out results" src="docs/how-it-works.png">
+</picture>
 
 ## Results
 
@@ -46,7 +53,7 @@ The planner was designed and tuned on **one development scenario (seed 42) only*
 | Expiry risk | `ewo/risk.py` | 300 demand simulations per item and store (gamma-Poisson, with over-dispersion estimated from history). A closed-form FEFO rule gives each batch's expected unsold units and chance of waste. A test checks it against the day-by-day simulator. |
 | Transfer plan | `ewo/optimize.py` | One linear program per item (SciPy HiGHS). It maximises value saved minus handling cost. Constraints: a batch ships at most its expected unsold units; a destination absorbs only what it is forecast to sell before each expiry date, after its own stock; at-risk stores don't receive. Moves under ₹150 are dropped. |
 | Scoring | `ewo/simulate.py` | Day-by-day FEFO simulation on the actual future demand, with a 2-day transfer lead time and ₹1.5/unit handling cost. |
-| Interfaces | `ewo/report.py`, `ewo/api.py` | Interactive report (single HTML file): intro with the headline result, a six-month waste timeline with hover, an animated transfer map, held-out check, searchable transfer plan and at-risk tables with CSV export, light and dark mode. Plus a FastAPI service. |
+| Interfaces | `ewo/report.py`, `ewo/api.py` | Interactive report (single HTML file, no dependencies): a short opening scene, then five views: the headline result with a six-month waste timeline, one chart per step with an animated transfer map, results by policy and store, and searchable transfer-plan and at-risk tables with CSV export. Light and dark mode; works on phones. Plus a FastAPI service. |
 
 **The one tuned setting:** the share of a destination's forecast the plan may rely on. It was swept from 0.6 to 1.5 on the development scenario. Savings peaked at 1.0–1.1, and **1.0** was chosen: never plan to sell more than the forecast.
 
@@ -62,6 +69,19 @@ python -m ewo demo              # development scenario -> output/report.html, tr
 uvicorn ewo.api:app --reload    # REST API, docs at http://127.0.0.1:8000/docs
 pytest                          # 7 tests
 ```
+
+### The report
+
+Open `output/report.html` in any modern browser. Everything is inline in that one file: no server, no internet connection and no build step. To serve it instead, run `python -m http.server 8000 --directory output` and open http://localhost:8000/report.html.
+
+- **Five views:** Overview, How it works, Results, Transfer plan and At-risk batches. The two tables have search (press `/`), filters, sorting, paging and CSV export of the filtered rows. Selecting a medicine in the at-risk chart, or a store on the transfer map, opens the matching table already filtered.
+- **Opening scene:** about 4 seconds, once per visit (per browser tab). Skip it with the button or `Esc`. With reduced motion turned on in the operating system, a short fade replaces it. Replay it with the replay button (↻) in the top bar, or add `?intro=1` to the address (`?intro=0` skips it).
+- **Light and dark mode** follow the system setting; the moon/sun button switches and remembers the choice. Charts have hover tooltips and a table view, and the layout reflows on phones.
+
+<p>
+  <img alt="Transfer plan view: search, from-store and to-store filters, CSV export, and a sortable table of transfers by value saved" src="docs/transfer-plan.png" width="68%">&nbsp;
+  <img alt="The overview on a phone, in dark mode" src="docs/mobile.png" width="27%">
+</p>
 
 **API:**
 
@@ -96,7 +116,7 @@ ewo/
   optimize.py   per-item linear program for transfers
   simulate.py   day-by-day FEFO scoring on actual demand
   pipeline.py   policies: no action, naive, seasonal, perfect foresight
-  report.py     dashboard + CSV/JSON outputs
+  report.py     report data for dashboard_template.html (the report page) + CSV/JSON outputs
   api.py        FastAPI service
   __main__.py   CLI: demo, bench
 tests/          FEFO maths, simulation, forecasting, planning constraints, API
